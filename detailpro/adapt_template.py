@@ -54,6 +54,15 @@ DEFAULT_PACKAGES = [
 ]
 
 SERVICE_KEYS = ["wash", "interior", "polishing", "ceramic", "ppf", "presale", "soundproof"]
+SERVICE_MARKETING_LABELS = {
+    "wash": "мойка",
+    "interior": "химчистка",
+    "polishing": "полировка",
+    "ceramic": "керамика",
+    "ppf": "PPF",
+    "presale": "предпродажная подготовка",
+    "soundproof": "шумоизоляция",
+}
 SERVICE_LABELS = {
     "wash": "Детейлинг-мойка",
     "interior": "Химчистка салона",
@@ -159,6 +168,28 @@ def remove_disabled_services(html, disabled_keys):
         html, count = re.subn(option_pattern, "", html, count=1)
         if count != 1:
             fail(f"не удалось удалить option отключённой услуги {key}")
+    return html
+
+
+def replace_service_marketing(html, service_keys):
+    if service_keys != SERVICE_KEYS:
+        labels = [SERVICE_MARKETING_LABELS[key] for key in service_keys[:4]]
+        labels[0] = labels[0][0].upper() + labels[0][1:]
+        html = replace_required(
+            html,
+            "Детейлинг · полировка · керамика · PPF",
+            escape(" · ".join(labels)),
+            "hero service eyebrow",
+        )
+
+    if not {"ppf", "polishing"}.issubset(service_keys):
+        fallback_service = escape(SERVICE_LABELS[service_keys[0]])
+        html = replace_required(
+            html,
+            "<strong>PPF + полировка</strong>\n            <span>пример комплексной услуги</span>",
+            f"<strong>{fallback_service}</strong>\n            <span>пример услуги студии</span>",
+            "hero floating service card",
+        )
     return html
 
 
@@ -289,6 +320,7 @@ def apply_html_config(html, config):
         fail("enabled_services не может быть пустым")
     disabled_keys = [key for key in SERVICE_KEYS if key not in service_keys]
 
+    html = replace_service_marketing(html, service_keys)
     html = replace_quick_strip(html, prices, service_keys)
     for key in service_keys:
         html = replace_service_price(html, key, prices[key])

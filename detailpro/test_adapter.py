@@ -97,6 +97,9 @@ def main():
         assert "ppf:" not in limited_js
         assert 'data-select-service="soundproof"' not in limited_html
         assert "soundproof:" not in limited_js
+        assert "Мойка · химчистка · предпродажная подготовка" in limited_html
+        assert "PPF + полировка" not in limited_html
+        assert "<strong>Детейлинг-мойка</strong>" in limited_html
 
         reordered = load_config()
         reordered["packages"][0]["name"] = "Deep Reset"
