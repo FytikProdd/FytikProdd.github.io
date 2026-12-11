@@ -92,7 +92,7 @@ def main():
     output_dir = Path(args.output).resolve()
     if output_dir.exists() and not output_dir.is_dir():
         raise SystemExit(f"output is not a directory: {output_dir}")
-    preview_files = ["desktop-hero.png", "mobile-hero.png", "index.html"]
+    preview_files = ["desktop-hero.png", "mobile-hero.png", "index.html", "contact-sheet.jpg"]
     existing_files = [name for name in preview_files if (output_dir / name).exists()]
     if existing_files and not args.force:
         raise SystemExit(f"output already contains {', '.join(existing_files)}; use --force or choose an empty preview directory")
@@ -117,16 +117,21 @@ def main():
                 page = browser.new_page()
                 capture(page, url, 1440, 1000, output_dir / "desktop-hero.png")
                 capture(page, url, 390, 844, output_dir / "mobile-hero.png")
+                write_contact_sheet(output_dir, business_name)
+                page.set_viewport_size({"width": 1280, "height": 900})
+                page.goto((output_dir / "index.html").as_uri(), wait_until="domcontentloaded")
+                page.wait_for_timeout(250)
+                page.screenshot(path=output_dir / "contact-sheet.jpg", type="jpeg", quality=88, full_page=True)
                 browser.close()
         finally:
             server.shutdown()
             server.server_close()
 
-    write_contact_sheet(output_dir, business_name)
     print(f"OK: preview generated in {output_dir}")
     print(output_dir / "desktop-hero.png")
     print(output_dir / "mobile-hero.png")
     print(output_dir / "index.html")
+    print(output_dir / "contact-sheet.jpg")
 
 
 if __name__ == "__main__":

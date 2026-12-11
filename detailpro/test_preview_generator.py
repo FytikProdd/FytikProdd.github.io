@@ -41,6 +41,9 @@ def main():
         assert "Первый экран — ShineLab" in contact_sheet
         assert "desktop-hero.png" in contact_sheet
         assert "mobile-hero.png" in contact_sheet
+        contact_jpg = output / "contact-sheet.jpg"
+        assert contact_jpg.read_bytes()[:3] == b"\xff\xd8\xff"
+        assert contact_jpg.stat().st_size > 10_000
 
         occupied = Path(temp) / "occupied"
         occupied.mkdir()

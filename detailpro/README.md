@@ -26,7 +26,7 @@
 - `test_worker.py` — статические smoke-проверки Worker и отсутствия секретов в конфигурации;
 - `test_worker_runtime.py` — runtime smoke-тесты реального `worker.js`: CORS, honeypot, лимиты, Telegram payload и rate limit;
 - `test_endpoint_flow.py` — E2E-проверка прямой отправки заявки через mock endpoint;
-- `make_client_preview.py` — генератор персональных desktop/mobile скриншотов первого экрана для бесплатного макета;
+- `make_client_preview.py` — генератор персональных desktop/mobile скриншотов первого экрана и готового `contact-sheet.jpg` для бесплатного макета;
 - `test_preview_generator.py` — smoke-тест генерации outreach-превью.
 
 ## Почему шаблон коммерчески полезен
