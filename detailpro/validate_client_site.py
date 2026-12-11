@@ -22,11 +22,17 @@ class HeadDataParser(HTMLParser):
         attributes = dict(attrs)
         if tag == "meta":
             if attributes.get("property") == "og:image" and self.og_image is None:
-                self.og_image = attributes.get("content")
+                content = attributes.get("content")
+                if content and content.strip():
+                    self.og_image = content
             if attributes.get("name") == "robots" and self.robots is None:
-                self.robots = attributes.get("content")
+                content = attributes.get("content")
+                if content and content.strip():
+                    self.robots = content
         elif tag == "link" and attributes.get("rel") == "canonical" and self.canonical is None:
-            self.canonical = attributes.get("href")
+            href = attributes.get("href")
+            if href and href.strip():
+                self.canonical = href
 
 
 DEMO_MARKERS = (

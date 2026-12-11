@@ -208,6 +208,23 @@ def main():
         assert validation.returncode != 0
         assert "canonical" in validation.stderr
 
+        empty_meta = temp_dir / "empty-meta"
+        (empty_meta / "assets").mkdir(parents=True)
+        (empty_meta / "assets/app.js").write_text("", encoding="utf-8")
+        (empty_meta / "assets/styles.css").write_text("", encoding="utf-8")
+        (empty_meta / "index.html").write_text(
+            '<html><head>'
+            '<meta property="og:image" content="">'
+            '<meta name="robots" content=" ">'
+            '<link rel="canonical" href="https://client.example/detailing/">'
+            '</head><body></body></html>',
+            encoding="utf-8",
+        )
+        validation = run_validator(empty_meta, production=True)
+        assert validation.returncode != 0
+        assert "og:image" in validation.stderr
+        assert "robots" in validation.stderr
+
         og_only = load_config()
         og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
         og_only_path = write_config(temp_dir, og_only)
