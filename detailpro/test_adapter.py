@@ -180,6 +180,21 @@ def main():
         assert "og:url не совпадает с canonical" in validation.stderr
         reordered_canonical_html_path.write_text(valid_seoed_html, encoding="utf-8")
 
+        homepage_html = valid_seoed_html.replace(
+            '<link href="https://client.example/detailing/" rel="canonical">',
+            '<link href="https://client.example" rel="canonical">',
+        ).replace(
+            og_url_tag,
+            '<meta property="og:url" content="https://client.example/">',
+        ).replace(
+            absolute_og,
+            '<meta property="og:image" content="https://client.example/assets/img/2-150337678035.webp">',
+        )
+        reordered_canonical_html_path.write_text(homepage_html, encoding="utf-8")
+        validation = run_validator(seoed_output, production=True)
+        assert validation.returncode == 0, validation.stderr
+        reordered_canonical_html_path.write_text(valid_seoed_html, encoding="utf-8")
+
         demo_validation = run_validator(ROOT)
         assert demo_validation.returncode != 0
         assert "detailpro_demo" in demo_validation.stderr

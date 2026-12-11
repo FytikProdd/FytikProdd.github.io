@@ -74,6 +74,16 @@ def local_og_path(og_url, canonical_url):
     return relative_path
 
 
+def same_homepage_url(first, second):
+    if first == second:
+        return True
+    first_parts = urlparse(first)
+    second_parts = urlparse(second)
+    if first_parts.path not in ("", "/") or second_parts.path not in ("", "/"):
+        return False
+    return first.rstrip("/") == second.rstrip("/")
+
+
 def fail(message):
     print(f"ERROR: {message}", file=sys.stderr)
     raise SystemExit(1)
@@ -126,7 +136,7 @@ def main():
                 problems.append("production canonical должен быть абсолютным HTTPS URL")
         if not head_data.og_url:
             problems.append("production-версия без og:url")
-        elif canonical_url and head_data.og_url != canonical_url:
+        elif canonical_url and not same_homepage_url(head_data.og_url, canonical_url):
             problems.append("og:url не совпадает с canonical")
         if head_data.og_image:
             parsed_og_image = urlparse(head_data.og_image)
