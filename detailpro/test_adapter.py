@@ -98,6 +98,23 @@ def main():
         assert 'data-select-service="soundproof"' not in limited_html
         assert "soundproof:" not in limited_js
 
+        reordered = load_config()
+        reordered["packages"][0]["name"] = "Deep Reset"
+        reordered["packages"][0]["price"] = 111
+        reordered["packages"][1]["name"] = "Interior Reset"
+        reordered["packages"][1]["price"] = 222
+        reordered["packages"][2]["name"] = "Armor"
+        reordered["packages"][2]["price"] = 333
+        reordered_path = write_config(temp_dir, reordered)
+        reordered_output = temp_dir / "reordered"
+        result = run_adapter(reordered_path, reordered_output)
+        assert result.returncode == 0, result.stderr
+        reordered_html = (reordered_output / "index.html").read_text(encoding="utf-8")
+        assert 'data-package="Deep Reset" data-package-price="от 111 BYN"' in reordered_html
+        assert 'data-package="Interior Reset" data-package-price="от 222 BYN"' in reordered_html
+        assert 'data-package="Armor" data-package-price="от 333 BYN"' in reordered_html
+        assert reordered_html.index('data-package="Deep Reset"') < reordered_html.index('data-package="Interior Reset"') < reordered_html.index('data-package="Armor"')
+
         custom_extras = load_config()
         custom_extras["extras"] = {
             "ceramic_boost": {"label": "усиленный кварцевый состав", "price": 90},

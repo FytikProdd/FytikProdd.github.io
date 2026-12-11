@@ -183,8 +183,9 @@ def replace_packages(html, packages):
     if len(packages) != 3:
         fail("в config.packages должно быть ровно 3 пакета")
     original_names = [item["name"] for item in DEFAULT_PACKAGES]
-    for original_name, package in zip(original_names, packages):
-        features = "\n".join(f"              <li>{escape(str(feature))}</li>" for feature in package["features"])
+    replacements = []
+
+    for original_name in original_names:
         pattern = (
             rf'<h3>{re.escape(original_name)}</h3>\s*'
             r'(<p class="price">)от \d+ BYN(</p>)\s*'
@@ -192,19 +193,22 @@ def replace_packages(html, packages):
             rf'(<a class="[^"]+" href="#booking" data-package="){re.escape(original_name)}'
             r'(" data-package-price=")от \d+ BYN(">Выбрать пакет</a>)'
         )
+        match = re.search(pattern, html, flags=re.S)
+        if not match:
+            fail(f"не удалось найти пакет {original_name}")
+        replacements.append((match.start(), match.end(), match.groups()))
 
-        def repl(match):
-            return (
-                f'<h3>{escape(str(package["name"]))}</h3>\n'
-                f'            {match.group(1)}от {int(package["price"])} BYN{match.group(2)}\n'
-                f'            <ul>\n{features}\n            </ul>\n'
-                f'            {match.group(3)}{escape(str(package["name"]), quote=True)}'
-                f'{match.group(4)}от {int(package["price"])} BYN{match.group(5)}'
-            )
-
-        html, count = re.subn(pattern, repl, html, count=1, flags=re.S)
-        if count != 1:
-            fail(f"не удалось заменить пакет {original_name}")
+    for position, (start, end, groups) in sorted(enumerate(replacements), key=lambda item: item[1][0], reverse=True):
+        package = packages[position]
+        features = "\n".join(f"              <li>{escape(str(feature))}</li>" for feature in package["features"])
+        rendered = (
+            f'<h3>{escape(str(package["name"]))}</h3>\n'
+            f'            {groups[0]}от {int(package["price"])} BYN{groups[1]}\n'
+            f'            <ul>\n{features}\n            </ul>\n'
+            f'            {groups[2]}{escape(str(package["name"]), quote=True)}'
+            f'{groups[3]}от {int(package["price"])} BYN{groups[4]}'
+        )
+        html = html[:start] + rendered + html[end:]
     return html
 
 
