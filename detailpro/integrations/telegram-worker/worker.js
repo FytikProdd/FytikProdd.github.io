@@ -25,9 +25,13 @@ function isRateLimited(key) {
     }
   }
   const timestamps = (rateLimitBuckets.get(key) || []).filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+  if (timestamps.length >= RATE_LIMIT_MAX) {
+    rateLimitBuckets.set(key, timestamps);
+    return true;
+  }
   timestamps.push(now);
   rateLimitBuckets.set(key, timestamps);
-  return timestamps.length > RATE_LIMIT_MAX;
+  return false;
 }
 
 const FIELD_LIMITS = {
