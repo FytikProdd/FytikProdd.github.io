@@ -425,6 +425,13 @@ def copy_images(output_dir, config_path, images):
         if target_rel.suffix.lower() not in IMAGE_EXTENSIONS:
             fail(f"неподдерживаемое расширение целевого изображения {target}")
 
+        if not (output_dir / target_rel).is_file():
+            webp_target_rel = target_rel.with_suffix(".webp")
+            if target_rel.suffix.lower() in {".jpg", ".jpeg"} and (output_dir / webp_target_rel).is_file():
+                target_rel = webp_target_rel
+            else:
+                fail(f"целевое изображение не найдено в шаблоне: {target}")
+
         source_path = (config_path.parent / source).resolve()
         if not source_path.exists():
             missing.append(str(source))

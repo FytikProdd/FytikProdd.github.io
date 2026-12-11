@@ -193,6 +193,20 @@ def main():
         assert "assets/img/pexels-5233261.webp" not in imaged_html
         assert "assets/img/2-150337678035.webp" not in imaged_html
 
+        legacy_jpg = load_config()
+        legacy_jpg["images"] = {
+            "assets/img/pexels-5233261.jpg": "photos/real-polishing.jpg",
+        }
+        legacy_path = write_config(temp_dir, legacy_jpg)
+        legacy_output = temp_dir / "legacy-jpg"
+        result = run_adapter(legacy_path, legacy_output)
+        assert result.returncode == 0, result.stderr
+        legacy_html = (legacy_output / "index.html").read_text(encoding="utf-8")
+        assert (legacy_output / "assets/img/pexels-5233261.jpg").read_bytes() == b"jpg-demo-bytes"
+        assert not (legacy_output / "assets/img/pexels-5233261.webp").exists()
+        assert "assets/img/pexels-5233261.jpg" in legacy_html
+        assert "assets/img/pexels-5233261.webp" not in legacy_html
+
         locked_output = temp_dir / "locked-site"
         lock_path = temp_dir / ".locked-site.lock"
         lock_path.write_text("other process", encoding="utf-8")
@@ -208,6 +222,7 @@ def main():
             ("color", lambda item: item["colors"].update(accent="red"), "HEX"),
             ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
             ("image_scope", lambda item: item.update(images={"assets/app.js": "x.jpg"}), "assets/img/"),
+            ("image_missing_target", lambda item: item.update(images={"assets/img/not-in-template.jpg": "x.jpg"}), "не найдено в шаблоне"),
             ("image_type", lambda item: item.update(images=[]), "config.images"),
             ("extra_key", lambda item: item.update(extras={"bad-key": {"label": "x", "price": 10}}), "валидным JS-идентификатором"),
             ("endpoint", lambda item: item["integrations"].update(lead_endpoint="http://example.com/worker"), "HTTPS URL"),
