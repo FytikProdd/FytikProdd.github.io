@@ -32,6 +32,13 @@ function clean(value, limit) {
     .slice(0, limit);
 }
 
+function exceedsFieldLimits(input) {
+  return Object.entries(FIELD_LIMITS).some(([field, limit]) => {
+    const value = input[field];
+    return typeof value === 'string' && value.length > limit;
+  });
+}
+
 async function readJsonWithLimit(request) {
   if (!request.body) return {};
   const reader = request.body.getReader();
@@ -142,6 +149,10 @@ export default {
 
     if (lead.website) {
       return jsonResponse(200, { ok: true }, cors || {});
+    }
+
+    if (exceedsFieldLimits(input)) {
+      return jsonResponse(400, { ok: false, error: 'field_too_long' }, cors || {});
     }
 
     if (!lead.name || !lead.contact || !lead.car) {
