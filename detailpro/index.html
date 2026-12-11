@@ -415,7 +415,7 @@
           </div>
         </div>
 
-        <form class="booking-form" id="booking" aria-label="Форма записи">
+        <form class="booking-form" id="booking" aria-label="Форма записи" method="post" inert>
           <div class="form-head">
             <span class="eyebrow">Заявка</span>
             <h3>Получить точную стоимость</h3>
@@ -440,6 +440,7 @@
           <input type="hidden" name="estimate" id="hidden-estimate">
           <button class="button button-full" type="submit">Подготовить заявку в Telegram</button>
           <p class="form-status" id="form-status" role="status"></p>
+          <noscript><p class="noscript-note">Для работы формы нужен JavaScript. Напишите в Telegram или позвоните по телефону.</p></noscript>
         </form>
       </div>
     </section>

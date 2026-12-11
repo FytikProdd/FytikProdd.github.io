@@ -29,6 +29,10 @@ const bookingForm = document.querySelector('#booking');
 const formStatus = document.querySelector('#form-status');
 const header = document.querySelector('[data-header]');
 
+if (bookingForm) {
+  bookingForm.removeAttribute('inert');
+}
+
 function roundPrice(value) {
   return Math.round(value / 10) * 10;
 }

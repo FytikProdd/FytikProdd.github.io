@@ -1180,6 +1180,13 @@ a.contact-card:hover {
   white-space: pre-line;
 }
 
+.noscript-note {
+  margin: 0;
+  color: var(--accent-2);
+  font-size: 13px;
+  font-weight: 750;
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   padding: 42px 0 90px;
