@@ -545,9 +545,19 @@ def main():
                     seo["og_image"] = og_image
             if not canonical_url:
                 fail("seo.og_image как относительный путь требует seo.canonical_url")
-    for color_key, color_value in config.get("colors", {}).items():
+    colors = config.get("colors", {})
+    if colors is None:
+        colors = {}
+    if not isinstance(colors, dict):
+        fail("colors должен быть объектом")
+    allowed_color_keys = {"accent", "accent_2", "accent_dark"}
+    unknown_color_keys = sorted(set(colors) - allowed_color_keys)
+    if unknown_color_keys:
+        fail("неизвестные ключи colors: " + ", ".join(unknown_color_keys))
+    for color_key, color_value in colors.items():
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color_value)):
             fail(f"colors.{color_key} должен быть HEX-цветом вида #2878ff")
+    config["colors"] = colors
 
     unknown_price_keys = sorted(set(config["prices"]) - set(DEFAULT_PRICES))
     if unknown_price_keys:
@@ -562,14 +572,26 @@ def main():
         if prices[key] <= 0:
             fail(f"prices.{key} должен быть больше нуля")
     config["prices"] = prices
-    for package in config.get("packages", DEFAULT_PACKAGES):
-        if not package.get("name") or not package.get("features"):
-            fail("каждый package должен содержать name и непустой features")
+    packages = config.get("packages", DEFAULT_PACKAGES)
+    if not isinstance(packages, list):
+        fail("packages должен быть списком")
+    for package in packages:
+        if not isinstance(package, dict):
+            fail("каждый package должен быть объектом")
+        if not isinstance(package.get("name"), str) or not package["name"].strip():
+            fail("каждый package должен содержать непустое строковое name")
+        features = package.get("features")
+        invalid_features = not isinstance(features, list) or any(
+            not isinstance(feature, str) or not feature.strip() for feature in features
+        )
+        if invalid_features or not features:
+            fail(f"package {package['name']}: features должен быть непустым списком строк")
         try:
             if int(package["price"]) <= 0:
                 raise ValueError
         except (KeyError, TypeError, ValueError):
             fail(f"package {package.get('name', 'без названия')} должен содержать положительную числовую price")
+    config["packages"] = packages
     extras = config.get("extras", DEFAULT_EXTRAS)
     if not isinstance(extras, dict):
         fail("extras должен быть объектом")
