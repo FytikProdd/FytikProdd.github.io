@@ -454,6 +454,18 @@ def copy_images(output_dir, config_path, images):
     return copied, missing, rewrites
 
 
+def rewrite_image_references(html, image_rewrites, canonical_url):
+    for old_image, new_image in image_rewrites.items():
+        for quote in ('"', "'"):
+            html = html.replace(quote + old_image, quote + new_image)
+        if canonical_url:
+            old_absolute = urljoin(canonical_url, old_image)
+            new_absolute = urljoin(canonical_url, new_image)
+            for quote in ('"', "'"):
+                html = html.replace(quote + old_absolute, quote + new_absolute)
+    return html
+
+
 def main():
     parser = argparse.ArgumentParser(description="Adapt DetailPro static template from a JSON client config.")
     parser.add_argument("config", type=Path, help="path to client JSON config")
@@ -607,8 +619,7 @@ def main():
         copied, missing, image_rewrites = copy_images(output_dir, config_path, config.get("images", {}))
         if image_rewrites:
             html = html_path.read_text(encoding="utf-8")
-            for old_image, new_image in image_rewrites.items():
-                html = html.replace(old_image, new_image)
+            html = rewrite_image_references(html, image_rewrites, canonical_url)
             html_path.write_text(html, encoding="utf-8")
 
         leftovers = []

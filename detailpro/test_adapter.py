@@ -236,6 +236,20 @@ def main():
         assert '<meta property="og:image" content="https://client.example/detailing/assets/img/pexels-5233261.webp">' in legacy_og_webp_html
         assert (legacy_og_webp_output / "assets/img/pexels-5233261.webp").read_bytes() == b"webp-demo-bytes"
 
+        external_og = load_config()
+        external_og["seo"]["canonical_url"] = "https://client.example/detailing/"
+        external_og["seo"]["og_image"] = "https://cdn.example.com/assets/img/pexels-5233261.jpg"
+        external_og["images"] = {
+            "assets/img/pexels-5233261.jpg": "photos/real-hero.png",
+        }
+        external_og_path = write_config(temp_dir, external_og)
+        external_og_output = temp_dir / "external-og"
+        result = run_adapter(external_og_path, external_og_output)
+        assert result.returncode == 0, result.stderr
+        external_og_html = (external_og_output / "index.html").read_text(encoding="utf-8")
+        assert '<meta property="og:image" content="https://cdn.example.com/assets/img/pexels-5233261.jpg">' in external_og_html
+        assert 'src="assets/img/pexels-5233261.png"' in external_og_html
+
         locked_output = temp_dir / "locked-site"
         lock_path = temp_dir / ".locked-site.lock"
         lock_path.write_text("other process", encoding="utf-8")
