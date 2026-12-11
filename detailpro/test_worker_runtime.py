@@ -2,6 +2,7 @@
 """Runtime smoke tests for the Telegram Cloudflare Worker in a browser JS runtime."""
 
 from pathlib import Path
+import json
 
 from playwright.sync_api import sync_playwright
 
@@ -68,7 +69,7 @@ undefined;
 
 
 def invoke(page, **kwargs):
-    return page.evaluate("invokeWorker(" + __import__("json").dumps(kwargs) + ")")
+    return page.evaluate("invokeWorker(" + json.dumps(kwargs) + ")")
 
 
 def telegram_calls(page):
@@ -90,7 +91,7 @@ def valid_payload(**overrides):
         "page": "https://client.example/",
     }
     payload.update(overrides)
-    return __import__("json").dumps(payload, ensure_ascii=False)
+    return json.dumps(payload, ensure_ascii=False)
 
 
 def main():
@@ -109,7 +110,7 @@ def main():
         assert valid["cors"] == "https://client.example", valid
         calls = telegram_calls(page)
         assert len(calls) == 1, calls
-        telegram_body = __import__("json").loads(calls[0]["init"]["body"])
+        telegram_body = json.loads(calls[0]["init"]["body"])
         assert telegram_body["chat_id"] == "chat"
         assert telegram_body["disable_web_page_preview"] is True
         assert "parse_mode" not in telegram_body
