@@ -21,13 +21,26 @@
 1. В Telegram открыть `@BotFather` и создать бота командой `/newbot`.
 2. Сохранить токен у себя. Не вставлять его в HTML, git или сообщения клиенту.
 3. Написать боту от нужного аккаунта или добавить бота в рабочую группу и отправить там сообщение.
-4. Открыть в браузере:
+4. Получить список чатов без вставки токена в браузер или историю команд:
 
-```text
-https://api.telegram.org/bot<ТОКЕН>/getUpdates
+```bash
+python3 - <<'PY'
+import json
+import urllib.request
+from getpass import getpass
+
+token = getpass('Bot token: ')
+url = f'https://api.telegram.org/bot{token}/getUpdates'
+with urllib.request.urlopen(url, timeout=15) as response:
+    data = json.load(response)
+for update in data.get('result', []):
+    message = update.get('message') or update.get('channel_post') or {}
+    chat = message.get('chat') or {}
+    print(chat.get('id'), chat.get('title') or chat.get('username') or chat.get('first_name'))
+PY
 ```
 
-5. Найти `chat.id`. Для группы он обычно отрицательный.
+5. Найти `chat.id` в выводе. Для группы он обычно отрицательный. Токен вводится скрыто и не сохраняется в адресной строке браузера или самой команде.
 
 ## Публикация Worker
 
