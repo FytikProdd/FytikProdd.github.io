@@ -4,13 +4,31 @@
 import argparse
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 ASSET_REF = re.compile(r'''(?:src|href|content)=["'](assets/[^"']+)["']''')
-OG_IMAGE = re.compile(r'''<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']''')
-CANONICAL = re.compile(r'''<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']''')
-ROBOTS = re.compile(r'''<meta\s+name=["']robots["']\s+content=["']([^"']+)["']''')
+
+
+class HeadDataParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.og_image = None
+        self.canonical = None
+        self.robots = None
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "meta":
+            if attributes.get("property") == "og:image" and self.og_image is None:
+                self.og_image = attributes.get("content")
+            if attributes.get("name") == "robots" and self.robots is None:
+                self.robots = attributes.get("content")
+        elif tag == "link" and attributes.get("rel") == "canonical" and self.canonical is None:
+            self.canonical = attributes.get("href")
+
+
 DEMO_MARKERS = (
     "detailpro_demo",
     "+375290000000",
@@ -61,6 +79,8 @@ def main():
     if not index_path.is_file():
         fail(f"index.html not found in {site}")
     html = index_path.read_text(encoding="utf-8")
+    head_data = HeadDataParser()
+    head_data.feed(html)
 
     problems = []
     text_files = {"index.html": html}
@@ -78,24 +98,21 @@ def main():
     for ref in missing:
         problems.append(f"локальный ресурс не найден: {ref}")
 
-    canonical_match = CANONICAL.search(html)
-    canonical_url = canonical_match.group(1) if canonical_match else ""
-    og_match = OG_IMAGE.search(html)
-    if not og_match:
+    canonical_url = head_data.canonical or ""
+    if head_data.og_image is None:
         problems.append("не найден meta og:image")
     else:
-        og_asset = local_og_path(og_match.group(1), canonical_url)
+        og_asset = local_og_path(head_data.og_image, canonical_url)
         if og_asset and not (site / og_asset).is_file():
             problems.append(f"og:image указывает на отсутствующий файл: {og_asset}")
 
-    robots_match = ROBOTS.search(html)
     if args.production:
-        if not canonical_match:
+        if not canonical_url:
             problems.append("production-версия без canonical: невозможно проверить абсолютный og:image и канонический адрес")
-        if not robots_match:
+        if head_data.robots is None:
             problems.append("не найден meta robots")
         else:
-            robots_tokens = {token.strip().lower() for token in robots_match.group(1).split(",")}
+            robots_tokens = {token.strip().lower() for token in head_data.robots.split(",")}
             blocked_tokens = robots_tokens & {"noindex", "none"}
             if blocked_tokens:
                 problems.append("production-версия запрещает индексацию: " + ", ".join(sorted(blocked_tokens)))
