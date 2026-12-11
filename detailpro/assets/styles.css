@@ -82,6 +82,10 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 
+#booking {
+  scroll-margin-top: 96px;
+}
+
 .skip-link {
   position: fixed;
   top: 10px;
@@ -757,6 +761,8 @@ textarea {
   padding: 13px 14px;
   color: var(--text);
   background: rgba(8, 9, 11, 0.58);
+  font-size: 16px;
+  line-height: 1.35;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
@@ -1407,6 +1413,10 @@ a.contact-card:hover {
   .floating-card-bottom {
     right: 14px;
     bottom: 14px;
+  }
+
+  #booking {
+    scroll-margin-top: 84px;
   }
 
   .section {

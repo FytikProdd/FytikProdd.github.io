@@ -74,6 +74,16 @@ def check_viewport(browser, name, width, height):
     )
     page.locator('[data-package="Deep Reset"]').click()
     package_estimate = page.locator("#hidden-estimate").input_value()
+    page.wait_for_timeout(2200)
+    anchor_metrics = page.evaluate(
+        """() => ({
+            bookingTop: document.querySelector('#booking').getBoundingClientRect().top,
+            headerBottom: document.querySelector('.site-header').getBoundingClientRect().bottom,
+            bookingTitleTop: document.querySelector('#booking h3').getBoundingClientRect().top,
+            inputFontSize: getComputedStyle(document.querySelector('#booking input[name="contact"]')).fontSize,
+            textareaFontSize: getComputedStyle(document.querySelector('#booking textarea')).fontSize
+        })"""
+    )
 
     page.select_option("#service", "ppf")
     page.locator(".segmented label").nth(2).click()
@@ -105,6 +115,11 @@ def check_viewport(browser, name, width, height):
         consentVisible=page.locator(".form-consent").is_visible(),
         radioFocusType=radio_focus["tag"],
         radioFocusOutlineWidth=radio_focus["outlineWidth"],
+        bookingTop=anchor_metrics["bookingTop"],
+        headerBottom=anchor_metrics["headerBottom"],
+        bookingTitleTop=anchor_metrics["bookingTitleTop"],
+        inputFontSize=anchor_metrics["inputFontSize"],
+        textareaFontSize=anchor_metrics["textareaFontSize"],
         consoleErrors=errors,
         httpStatus=response.status if response else None,
     )
@@ -153,6 +168,12 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: декоративные номера пакетов не скрыты от screen readers")
     if not result["consentVisible"]:
         failures.append(f"{viewport}: не показано уведомление об обработке данных формы")
+    if result["bookingTop"] < result["headerBottom"] + 8 or result["bookingTitleTop"] < result["headerBottom"] + 8:
+        failures.append(f"{viewport}: форма записи уходит под sticky header")
+    if result["bookingTop"] > 250:
+        failures.append(f"{viewport}: переход к форме записи не доводит её до видимой области")
+    if result["inputFontSize"] != "16px" or result["textareaFontSize"] != "16px":
+        failures.append(f"{viewport}: поля формы используют слишком мелкий шрифт")
 
 if failures:
     print("\nFAILURES:")
