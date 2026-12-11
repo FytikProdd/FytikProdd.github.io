@@ -1,0 +1,85 @@
+{
+  "business": {
+    "name": "ShineLab",
+    "schema_name": "ShineLab Detailing",
+    "brand_initials": "SL",
+    "brand_parts": ["Shine", "Lab"],
+    "city_schema": "Минск",
+    "city_prepositional": "Минске",
+    "phone_display": "+375 29 123-45-67",
+    "phone_href": "+375291234567",
+    "telegram": "shinelab_minsk",
+    "address": "Минск, ул. Примерная, 12",
+    "hours": "Пн–Сб, 10:00–21:00",
+    "footer_note": "ShineLab. Детейлинг, защита и уход за автомобилем в Минске."
+  },
+  "seo": {
+    "title": "ShineLab — детейлинг, полировка и защита автомобиля в Минске",
+    "description": "Полировка, керамика, PPF и химчистка салона в Минске. Быстрый расчёт стоимости и запись через Telegram.",
+    "og_title": "ShineLab — детейлинг и защита автомобиля",
+    "og_description": "Выберите услугу, получите ориентир цены и отправьте заявку в Telegram.",
+    "robots": "noindex,nofollow",
+    "canonical_url": "",
+    "og_image": ""
+  },
+  "hero": {
+    "title": "Верните автомобилю блеск — узнайте цену до записи",
+    "lead": "Премиальный уход за кузовом и салоном в Минске. Выберите услугу, получите ориентир стоимости за 30 секунд и отправьте заявку в Telegram."
+  },
+  "colors": {
+    "accent": "#2878ff",
+    "accent_2": "#67d8ff",
+    "accent_dark": "#1754c4"
+  },
+  "integrations": {
+    "lead_endpoint": ""
+  },
+  "enabled_services": ["wash", "interior", "polishing", "ceramic", "ppf", "presale", "soundproof"],
+  "prices": {
+    "wash": 60,
+    "interior": 300,
+    "polishing": 300,
+    "ceramic": 450,
+    "ppf": 1700,
+    "presale": 390,
+    "soundproof": 950
+  },
+  "extras": {
+    "wax": { "label": "быстрый воск или силант", "price": 35 },
+    "glass": { "label": "полировка стёкол", "price": 70 },
+    "engine": { "label": "мойка подкапотного пространства", "price": 55 }
+  },
+  "packages": [
+    {
+      "name": "Express Care",
+      "price": 60,
+      "features": [
+        "двухфазная мойка кузова;",
+        "чистка колёс и арок;",
+        "протирка стёкол и пластика;",
+        "чернение резины."
+      ]
+    },
+    {
+      "name": "Deep Reset",
+      "price": 390,
+      "features": [
+        "мойка и подготовка кузова;",
+        "химчистка салона;",
+        "лёгкая полировка отдельных зон;",
+        "кондиционирование пластика и кожи."
+      ]
+    },
+    {
+      "name": "Protect Finish",
+      "price": 750,
+      "features": [
+        "подготовительная полировка;",
+        "керамическое покрытие;",
+        "защита фар и зон риска;",
+        "финальный контроль качества."
+      ]
+    }
+  ],
+  "images": {}
+}
