@@ -41,6 +41,26 @@ def main():
         assert "Первый экран — ShineLab" in contact_sheet
         assert "desktop-hero.png" in contact_sheet
         assert "mobile-hero.png" in contact_sheet
+
+        occupied = Path(temp) / "occupied"
+        occupied.mkdir()
+        landing = occupied / "index.html"
+        landing.write_text("existing client landing", encoding="utf-8")
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "make_client_preview.py"),
+                str(ROOT / "client.config.example.json"),
+                "--output",
+                str(occupied),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode != 0, "preview generation unexpectedly replaced an existing index.html"
+        assert "use --force" in result.stderr
+        assert landing.read_text(encoding="utf-8") == "existing client landing"
     print("OK: preview generator smoke test passed")
 
 

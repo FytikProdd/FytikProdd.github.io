@@ -75,12 +75,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", help="client JSON config")
     parser.add_argument("--output", required=True, help="directory for preview images")
+    parser.add_argument("--force", action="store_true", help="replace existing preview files")
     args = parser.parse_args()
 
     config_path = Path(args.config).resolve()
     config = json.loads(config_path.read_text(encoding="utf-8"))
     business_name = config.get("business", {}).get("name", "Клиент")
     output_dir = Path(args.output).resolve()
+    if output_dir.exists() and not output_dir.is_dir():
+        raise SystemExit(f"output is not a directory: {output_dir}")
+    preview_files = ["desktop-hero.png", "mobile-hero.png", "index.html"]
+    existing_files = [name for name in preview_files if (output_dir / name).exists()]
+    if existing_files and not args.force:
+        raise SystemExit(f"output already contains {', '.join(existing_files)}; use --force or choose an empty preview directory")
     output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     with tempfile.TemporaryDirectory(prefix="detailpro-preview-build-") as temp:
