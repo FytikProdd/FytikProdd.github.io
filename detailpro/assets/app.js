@@ -191,7 +191,7 @@ if (bookingForm) {
       estimate: data.get('estimate') || '',
       comment: data.get('comment') || '',
       website: data.get('website') || '',
-      page: window.location.href
+      page: window.location.origin + window.location.pathname
     };
     const lines = [
       'Заявка с сайта DetailPro',

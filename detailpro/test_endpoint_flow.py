@@ -85,7 +85,7 @@ def main():
                 page = browser.new_page()
                 popups = []
                 page.on("popup", lambda popup: popups.append(popup.url))
-                page.goto(f"http://localhost:{static_port}/", wait_until="domcontentloaded")
+                page.goto(f"http://localhost:{static_port}/?" + "utm=" + "x" * 350, wait_until="domcontentloaded")
                 page.fill('input[name="name"]', "Тест")
                 page.fill('input[name="contact"]', "@tester")
                 page.fill('input[name="car"]', "BMW X5")
@@ -118,6 +118,7 @@ def main():
     assert payload["comment"] == "проверка endpoint"
     assert "website" in payload
     assert payload["page"].startswith("http://localhost:")
+    assert "?" not in payload["page"]
     print("OK: direct endpoint flow passed")
 
 
