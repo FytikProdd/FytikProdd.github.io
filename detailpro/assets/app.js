@@ -157,6 +157,10 @@ async function postLead(endpoint, payload) {
     if (!response.ok) {
       throw new Error(`Lead endpoint returned ${response.status}`);
     }
+    const result = await response.json().catch(() => null);
+    if (!result || result.ok !== true) {
+      throw new Error('Lead endpoint did not confirm delivery');
+    }
   } finally {
     window.clearTimeout(timeout);
   }
