@@ -1,4 +1,19 @@
 const MAX_BODY_BYTES = 10_000;
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const MAX_RATE_LIMIT_KEYS = 5_000;
+const rateLimitBuckets = new Map();
+
+function isRateLimited(key) {
+  const now = Date.now();
+  if (rateLimitBuckets.size >= MAX_RATE_LIMIT_KEYS) {
+    rateLimitBuckets.clear();
+  }
+  const timestamps = (rateLimitBuckets.get(key) || []).filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+  timestamps.push(now);
+  rateLimitBuckets.set(key, timestamps);
+  return timestamps.length > RATE_LIMIT_MAX;
+}
 
 const FIELD_LIMITS = {
   name: 80,
@@ -98,6 +113,10 @@ export default {
 
     if (request.headers.get('Origin') && !cors) {
       return jsonResponse(403, { ok: false, error: 'origin_not_allowed' });
+    }
+
+    if (isRateLimited(request.headers.get('CF-Connecting-IP') || 'unknown')) {
+      return jsonResponse(429, { ok: false, error: 'rate_limited' }, cors || {});
     }
 
     const contentLength = Number(request.headers.get('Content-Length') || 0);
