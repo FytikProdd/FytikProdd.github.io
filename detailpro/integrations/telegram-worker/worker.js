@@ -137,7 +137,7 @@ export default {
       return jsonResponse(405, { ok: false, error: 'method_not_allowed' }, cors || {});
     }
 
-    if (request.headers.get('Origin') && !cors) {
+    if (!request.headers.get('Origin') || !cors) {
       return jsonResponse(403, { ok: false, error: 'origin_not_allowed' });
     }
 

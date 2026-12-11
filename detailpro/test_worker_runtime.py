@@ -121,6 +121,9 @@ def main():
         bad_origin = invoke(page, origin="https://evil.example", body=valid_payload(), ip="198.51.100.2")
         assert bad_origin["status"] == 403 and not telegram_calls(page), bad_origin
 
+        no_origin = invoke(page, origin=None, body=valid_payload(), ip="198.51.100.12")
+        assert no_origin["status"] == 403 and "origin_not_allowed" in no_origin["body"], no_origin
+
         honeypot = invoke(page, body=valid_payload(website="spam"), ip="198.51.100.3")
         assert honeypot["status"] == 200 and not telegram_calls(page), honeypot
 
