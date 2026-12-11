@@ -113,6 +113,17 @@ def main():
             assert result.returncode != 0, f"{name}: invalid config unexpectedly passed"
             assert expected_error in result.stderr, f"{name}: {expected_error!r} not found in {result.stderr}"
 
+        preserved_output = temp_dir / "preserved-client-site"
+        preserved_output.mkdir()
+        sentinel = preserved_output / "manual-edit.txt"
+        sentinel.write_text("do not lose me", encoding="utf-8")
+        invalid_services = load_config()
+        invalid_services["enabled_services"] = ["wash", "unknown-service"]
+        invalid_path = write_config(temp_dir, invalid_services)
+        result = run_adapter(invalid_path, preserved_output)
+        assert result.returncode != 0, "invalid enabled_services unexpectedly passed"
+        assert sentinel.read_text(encoding="utf-8") == "do not lose me", "failed regeneration deleted the existing client site"
+
     print("OK: adapter smoke tests passed")
 
 

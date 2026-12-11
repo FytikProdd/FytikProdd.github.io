@@ -13,6 +13,8 @@ import json
 import re
 import shutil
 import sys
+import tempfile
+import uuid
 from html import escape
 from pathlib import Path
 
@@ -341,49 +343,67 @@ def main():
             fail(f"package {package.get('name', 'без названия')} должен содержать положительную числовую price")
     extras = config.get("extras", DEFAULT_EXTRAS)
 
-    output_dir = args.output.resolve()
-    if output_dir.exists():
-        if not args.force:
-            fail(f"output already exists: {output_dir}; use --force")
-        shutil.rmtree(output_dir)
-    output_dir.mkdir(parents=True)
+    final_output_dir = args.output.resolve()
+    if final_output_dir.exists() and not args.force:
+        fail(f"output already exists: {final_output_dir}; use --force")
+    final_output_dir.parent.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(tempfile.mkdtemp(prefix=f".{final_output_dir.name}-build-", dir=final_output_dir.parent))
+    published = False
 
-    shutil.copytree(TEMPLATE_ROOT / "assets", output_dir / "assets")
-    shutil.copy2(TEMPLATE_ROOT / "index.html", output_dir / "index.html")
+    try:
+        shutil.copytree(TEMPLATE_ROOT / "assets", output_dir / "assets")
+        shutil.copy2(TEMPLATE_ROOT / "index.html", output_dir / "index.html")
 
-    html_path = output_dir / "index.html"
-    js_path = output_dir / "assets" / "app.js"
-    css_path = output_dir / "assets" / "styles.css"
+        html_path = output_dir / "index.html"
+        js_path = output_dir / "assets" / "app.js"
+        css_path = output_dir / "assets" / "styles.css"
 
-    html = html_path.read_text(encoding="utf-8")
-    html = apply_html_config(html, config)
-    html_path.write_text(html, encoding="utf-8")
+        html = html_path.read_text(encoding="utf-8")
+        html = apply_html_config(html, config)
+        html_path.write_text(html, encoding="utf-8")
 
-    app_js = js_path.read_text(encoding="utf-8")
-    service_keys = config.get("enabled_services", SERVICE_KEYS)
-    app_js = regenerate_js_config(app_js, prices, extras, service_keys)
-    app_js = app_js.replace("detailpro_demo", config["business"]["telegram"].lstrip("@"))
-    js_path.write_text(app_js, encoding="utf-8")
+        app_js = js_path.read_text(encoding="utf-8")
+        service_keys = config.get("enabled_services", SERVICE_KEYS)
+        app_js = regenerate_js_config(app_js, prices, extras, service_keys)
+        app_js = app_js.replace("detailpro_demo", config["business"]["telegram"].lstrip("@"))
+        js_path.write_text(app_js, encoding="utf-8")
 
-    css = css_path.read_text(encoding="utf-8")
-    css = replace_colors(css, config.get("colors", {}))
-    css_path.write_text(css, encoding="utf-8")
+        css = css_path.read_text(encoding="utf-8")
+        css = replace_colors(css, config.get("colors", {}))
+        css_path.write_text(css, encoding="utf-8")
 
-    copied, missing = copy_images(output_dir, config_path, config.get("images", {}))
+        copied, missing = copy_images(output_dir, config_path, config.get("images", {}))
 
-    leftovers = []
-    generated_files = {
-        "index.html": html_path.read_text(encoding="utf-8"),
-        "assets/app.js": js_path.read_text(encoding="utf-8"),
-    }
-    for filename, generated in generated_files.items():
-        for marker in ("detailpro_demo", "+375290000000", "Демонстрационный шаблон"):
-            if marker in generated:
-                leftovers.append(f"{filename}: {marker}")
-    if leftovers:
-        fail("в сгенерированных файлах остались демо-значения: " + ", ".join(leftovers))
+        leftovers = []
+        generated_files = {
+            "index.html": html_path.read_text(encoding="utf-8"),
+            "assets/app.js": js_path.read_text(encoding="utf-8"),
+        }
+        for filename, generated in generated_files.items():
+            for marker in ("detailpro_demo", "+375290000000", "Демонстрационный шаблон"):
+                if marker in generated:
+                    leftovers.append(f"{filename}: {marker}")
+        if leftovers:
+            fail("в сгенерированных файлах остались демо-значения: " + ", ".join(leftovers))
 
-    print(f"OK: generated {output_dir}")
+        backup_dir = None
+        if final_output_dir.exists():
+            backup_dir = final_output_dir.with_name(f".{final_output_dir.name}-backup-{uuid.uuid4().hex}")
+            final_output_dir.rename(backup_dir)
+        try:
+            output_dir.rename(final_output_dir)
+        except Exception:
+            if backup_dir and backup_dir.exists():
+                backup_dir.rename(final_output_dir)
+            raise
+        if backup_dir and backup_dir.exists():
+            shutil.rmtree(backup_dir)
+        published = True
+    finally:
+        if not published:
+            shutil.rmtree(output_dir, ignore_errors=True)
+
+    print(f"OK: generated {final_output_dir}")
     print(f"images replaced: {len(copied)}")
     if missing:
         print("WARNING: image sources not found: " + ", ".join(missing))
