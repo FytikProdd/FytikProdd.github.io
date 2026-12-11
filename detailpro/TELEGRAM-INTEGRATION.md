@@ -59,10 +59,12 @@ PY
 
 ```bash
 cp wrangler.example.jsonc wrangler.jsonc
-# заменить TELEGRAM_CHAT_ID, ALLOWED_ORIGIN и BUSINESS_NAME
+# заменить name на уникальный lowercase slug клиента, затем TELEGRAM_CHAT_ID, ALLOWED_ORIGIN и BUSINESS_NAME
 wrangler secret put TELEGRAM_BOT_TOKEN
 wrangler deploy
 ```
+
+Имя Worker в Cloudflare глобально в пределах аккаунта: например, `detailpro-lead-shinelab`. Нельзя использовать одно имя для двух студий, иначе второй deploy перезапишет первый. Placeholder `CHANGE_ME` в example намеренно недопустим, чтобы такой deploy не прошёл случайно.
 
 Для Wrangler нужен Node.js и доступ к Cloudflare-аккаунту. На момент подготовки шаблона у Cloudflare есть бесплатный тариф Workers, но лимиты стоит проверить перед обещанием клиенту.
 
