@@ -62,6 +62,16 @@ def check_viewport(browser, name, width, height):
     page.wait_for_timeout(1500)
 
     initial_hidden_estimate = page.locator("#hidden-estimate").input_value()
+    page.locator("#service").focus()
+    page.keyboard.press("Tab")
+    radio_focus = page.evaluate(
+        """() => ({
+            tag: document.activeElement && document.activeElement.type,
+            outlineWidth: document.activeElement && document.activeElement.nextElementSibling
+                ? getComputedStyle(document.activeElement.nextElementSibling).outlineWidth
+                : "0px"
+        })"""
+    )
     page.locator('[data-package="Deep Reset"]').click()
     package_estimate = page.locator("#hidden-estimate").input_value()
 
@@ -90,6 +100,8 @@ def check_viewport(browser, name, width, height):
         packageEstimate=package_estimate,
         hiddenEstimate=page.locator("#hidden-estimate").input_value(),
         selectedEstimateVisible=page.locator("#selected-estimate").is_visible(),
+        radioFocusType=radio_focus["tag"],
+        radioFocusOutlineWidth=radio_focus["outlineWidth"],
         consoleErrors=errors,
         httpStatus=response.status if response else None,
     )
@@ -130,6 +142,8 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: неожиданный пакет в заявке {result['packageEstimate']}")
     if not result["selectedEstimateVisible"]:
         failures.append(f"{viewport}: выбранный расчёт не показан в форме")
+    if result["radioFocusType"] != "radio" or result["radioFocusOutlineWidth"] != "2px":
+        failures.append(f"{viewport}: нет видимого keyboard focus у класса автомобиля")
 
 if failures:
     print("\nFAILURES:")

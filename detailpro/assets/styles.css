@@ -816,6 +816,11 @@ textarea:focus {
   background: linear-gradient(135deg, var(--accent-2), var(--accent));
 }
 
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent-2);
+  outline-offset: -2px;
+}
+
 .check-row {
   display: flex;
   align-items: center;
