@@ -153,6 +153,33 @@ def main():
         validation = run_validator(seoed_output, production=True)
         assert validation.returncode == 0, validation.stderr
 
+        valid_seoed_html = reordered_canonical_html_path.read_text(encoding="utf-8")
+        absolute_og = '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.webp">'
+        assert absolute_og in valid_seoed_html
+        reordered_canonical_html_path.write_text(
+            valid_seoed_html.replace(absolute_og, '<meta property="og:image" content="assets/img/2-150337678035.webp">'),
+            encoding="utf-8",
+        )
+        validation = run_validator(seoed_output, production=True)
+        assert validation.returncode != 0
+        assert "og:image должен быть абсолютным HTTPS URL" in validation.stderr
+
+        og_url_tag = '<meta property="og:url" content="https://client.example/detailing/">'
+        assert og_url_tag in valid_seoed_html
+        reordered_canonical_html_path.write_text(valid_seoed_html.replace(og_url_tag + "\n  ", ""), encoding="utf-8")
+        validation = run_validator(seoed_output, production=True)
+        assert validation.returncode != 0
+        assert "production-версия без og:url" in validation.stderr
+
+        reordered_canonical_html_path.write_text(
+            valid_seoed_html.replace(og_url_tag, '<meta property="og:url" content="https://client.example/other/">'),
+            encoding="utf-8",
+        )
+        validation = run_validator(seoed_output, production=True)
+        assert validation.returncode != 0
+        assert "og:url не совпадает с canonical" in validation.stderr
+        reordered_canonical_html_path.write_text(valid_seoed_html, encoding="utf-8")
+
         demo_validation = run_validator(ROOT)
         assert demo_validation.returncode != 0
         assert "detailpro_demo" in demo_validation.stderr

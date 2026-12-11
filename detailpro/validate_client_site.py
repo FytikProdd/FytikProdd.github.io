@@ -15,6 +15,7 @@ class HeadDataParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.og_image = None
+        self.og_url = None
         self.canonical = None
         self.robots = None
 
@@ -25,6 +26,10 @@ class HeadDataParser(HTMLParser):
                 content = attributes.get("content")
                 if content and content.strip():
                     self.og_image = content
+            if attributes.get("property") == "og:url" and self.og_url is None:
+                content = attributes.get("content")
+                if content and content.strip():
+                    self.og_url = content
             if attributes.get("name") == "robots" and self.robots is None:
                 content = attributes.get("content")
                 if content and content.strip():
@@ -115,6 +120,18 @@ def main():
     if args.production:
         if not canonical_url:
             problems.append("production-версия без canonical: невозможно проверить абсолютный og:image и канонический адрес")
+        else:
+            parsed_canonical = urlparse(canonical_url)
+            if parsed_canonical.scheme != "https" or not parsed_canonical.netloc:
+                problems.append("production canonical должен быть абсолютным HTTPS URL")
+        if not head_data.og_url:
+            problems.append("production-версия без og:url")
+        elif canonical_url and head_data.og_url != canonical_url:
+            problems.append("og:url не совпадает с canonical")
+        if head_data.og_image:
+            parsed_og_image = urlparse(head_data.og_image)
+            if parsed_og_image.scheme != "https" or not parsed_og_image.netloc:
+                problems.append("production og:image должен быть абсолютным HTTPS URL")
         if head_data.robots is None:
             problems.append("не найден meta robots")
         else:
