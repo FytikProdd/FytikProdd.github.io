@@ -5,11 +5,37 @@ import argparse
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 ASSET_REF = re.compile(r'''(?:src|href|content)=["'](assets/[^"']+)["']''')
 OG_IMAGE = re.compile(r'''<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']''')
+CANONICAL = re.compile(r'''<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']''')
 ROBOTS = re.compile(r'''<meta\s+name=["']robots["']\s+content=["']([^"']+)["']''')
 DEMO_MARKERS = ("detailpro_demo", "+375290000000", "Демонстрационный шаблон")
+
+
+def local_og_path(og_url, canonical_url):
+    parsed_image = urlparse(og_url)
+    if parsed_image.scheme:
+        if not canonical_url:
+            return None
+        parsed_canonical = urlparse(canonical_url)
+        if (parsed_image.scheme, parsed_image.netloc) != (parsed_canonical.scheme, parsed_canonical.netloc):
+            return None
+        base_path = parsed_canonical.path or "/"
+        if not base_path.endswith("/"):
+            base_path += "/"
+        if not parsed_image.path.startswith(base_path):
+            return None
+        relative_path = parsed_image.path[len(base_path):]
+    else:
+        relative_path = parsed_image.path
+    relative_path = unquote(relative_path).lstrip("/")
+    if not relative_path or relative_path.endswith("/"):
+        return None
+    if any(part in {"", ".."} for part in Path(relative_path).parts):
+        return None
+    return relative_path
 
 
 def fail(message):
@@ -48,9 +74,11 @@ def main():
     og_match = OG_IMAGE.search(html)
     if not og_match:
         problems.append("не найден meta og:image")
-    elif "assets/img/" in og_match.group(1):
-        og_asset = "assets/img/" + og_match.group(1).split("assets/img/", 1)[1]
-        if not (site / og_asset).is_file():
+    else:
+        canonical_match = CANONICAL.search(html)
+        canonical_url = canonical_match.group(1) if canonical_match else ""
+        og_asset = local_og_path(og_match.group(1), canonical_url)
+        if og_asset and not (site / og_asset).is_file():
             problems.append(f"og:image указывает на отсутствующий файл: {og_asset}")
 
     robots_match = ROBOTS.search(html)

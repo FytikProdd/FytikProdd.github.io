@@ -32,6 +32,15 @@ def run_adapter(config_path, output_dir):
     )
 
 
+
+
+def run_validator(site_dir, production=False):
+    command = [sys.executable, str(ROOT / "validate_client_site.py"), str(site_dir)]
+    if production:
+        command.append("--production")
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
 def assert_contains(path, needle):
     content = path.read_text(encoding="utf-8")
     assert needle in content, f"{needle!r} not found in {path}"
@@ -130,22 +139,39 @@ def main():
         assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.webp">' in seoed_html
         assert '"url": "https://client.example/detailing/"' in seoed_html
 
-        validation = subprocess.run(
-            [sys.executable, str(ROOT / "validate_client_site.py"), str(seoed_output), "--production"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        validation = run_validator(seoed_output, production=True)
         assert validation.returncode == 0, validation.stderr
 
-        demo_validation = subprocess.run(
-            [sys.executable, str(ROOT / "validate_client_site.py"), str(ROOT)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        demo_validation = run_validator(ROOT)
         assert demo_validation.returncode != 0
         assert "detailpro_demo" in demo_validation.stderr
+
+        cdn_og = load_config()
+        cdn_og["seo"]["canonical_url"] = "https://client.example/detailing/"
+        cdn_og["seo"]["robots"] = "index,follow"
+        cdn_og["seo"]["og_image"] = "https://cdn.example.com/assets/img/external-preview.jpg"
+        cdn_og_path = write_config(temp_dir, cdn_og)
+        cdn_og_output = temp_dir / "cdn-og"
+        result = run_adapter(cdn_og_path, cdn_og_output)
+        assert result.returncode == 0, result.stderr
+        validation = run_validator(cdn_og_output, production=True)
+        assert validation.returncode == 0, validation.stderr
+
+        local_og = load_config()
+        local_og["seo"]["canonical_url"] = "https://client.example/detailing/"
+        local_og["seo"]["robots"] = "index,follow"
+        local_og["seo"]["og_image"] = "images/og-preview.jpg"
+        local_og_path = write_config(temp_dir, local_og)
+        local_og_output = temp_dir / "local-og"
+        result = run_adapter(local_og_path, local_og_output)
+        assert result.returncode == 0, result.stderr
+        validation = run_validator(local_og_output, production=True)
+        assert validation.returncode != 0
+        assert "images/og-preview.jpg" in validation.stderr
+        (local_og_output / "images").mkdir()
+        (local_og_output / "images/og-preview.jpg").write_bytes(b"og")
+        validation = run_validator(local_og_output, production=True)
+        assert validation.returncode == 0, validation.stderr
 
         og_only = load_config()
         og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
