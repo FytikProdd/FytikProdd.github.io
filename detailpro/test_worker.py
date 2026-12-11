@@ -20,6 +20,8 @@ def main():
         "request.method !== 'POST'",
         "readJsonWithLimit",
         "payload_too_large",
+        "rate_limited",
+        "exceedsFieldLimits",
         "missing_required_fields",
         "lead.website",
         "disable_web_page_preview: true",

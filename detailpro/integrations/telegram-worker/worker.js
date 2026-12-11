@@ -7,7 +7,22 @@ const rateLimitBuckets = new Map();
 function isRateLimited(key) {
   const now = Date.now();
   if (rateLimitBuckets.size >= MAX_RATE_LIMIT_KEYS) {
-    rateLimitBuckets.clear();
+    for (const [bucketKey, entries] of rateLimitBuckets) {
+      const freshEntries = entries.filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+      if (freshEntries.length) {
+        rateLimitBuckets.set(bucketKey, freshEntries);
+      } else {
+        rateLimitBuckets.delete(bucketKey);
+      }
+    }
+    if (rateLimitBuckets.size >= MAX_RATE_LIMIT_KEYS) {
+      let removed = 0;
+      for (const bucketKey of rateLimitBuckets.keys()) {
+        rateLimitBuckets.delete(bucketKey);
+        removed += 1;
+        if (removed >= 1000) break;
+      }
+    }
   }
   const timestamps = (rateLimitBuckets.get(key) || []).filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
   timestamps.push(now);
