@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Smoke test for personalized outreach preview generation."""
 
+import stat
 import struct
 import subprocess
 import sys
@@ -33,6 +34,7 @@ def main():
             check=False,
         )
         assert result.returncode == 0, result.stderr
+        assert stat.S_IMODE(output.stat().st_mode) & 0o077 == 0
         assert png_size(output / "desktop-hero.png") == (1440, 1000)
         assert png_size(output / "mobile-hero.png") == (390, 844)
         contact_sheet = (output / "index.html").read_text(encoding="utf-8")

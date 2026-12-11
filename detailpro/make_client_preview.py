@@ -81,8 +81,7 @@ def main():
     config = json.loads(config_path.read_text(encoding="utf-8"))
     business_name = config.get("business", {}).get("name", "Клиент")
     output_dir = Path(args.output).resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_dir.chmod(0o755)
+    output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     with tempfile.TemporaryDirectory(prefix="detailpro-preview-build-") as temp:
         generated = Path(temp) / "site"
