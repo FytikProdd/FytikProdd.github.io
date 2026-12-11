@@ -92,8 +92,11 @@ def main():
     if args.production:
         if not robots_match:
             problems.append("не найден meta robots")
-        elif "noindex" in robots_match.group(1).lower():
-            problems.append("production-версия всё ещё содержит noindex")
+        else:
+            robots_tokens = {token.strip().lower() for token in robots_match.group(1).split(",")}
+            blocked_tokens = robots_tokens & {"noindex", "none"}
+            if blocked_tokens:
+                problems.append("production-версия запрещает индексацию: " + ", ".join(sorted(blocked_tokens)))
 
     app_js = site / "assets" / "app.js"
     styles = site / "assets" / "styles.css"

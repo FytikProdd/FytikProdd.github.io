@@ -175,6 +175,17 @@ def main():
         validation = run_validator(local_og_output, production=True)
         assert validation.returncode == 0, validation.stderr
 
+        robots_none = load_config()
+        robots_none["seo"]["canonical_url"] = "https://client.example/detailing/"
+        robots_none["seo"]["robots"] = "none"
+        robots_none_path = write_config(temp_dir, robots_none)
+        robots_none_output = temp_dir / "robots-none"
+        result = run_adapter(robots_none_path, robots_none_output)
+        assert result.returncode == 0, result.stderr
+        validation = run_validator(robots_none_output, production=True)
+        assert validation.returncode != 0
+        assert "none" in validation.stderr
+
         og_only = load_config()
         og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
         og_only_path = write_config(temp_dir, og_only)
