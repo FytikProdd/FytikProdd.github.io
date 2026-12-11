@@ -10,11 +10,13 @@ current template markup, so rerun tests after changing index.html.
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
 import tempfile
 import uuid
+from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 
@@ -86,6 +88,24 @@ DEFAULT_EXTRAS = {
     "glass": {"label": "полировка стёкол", "price": 70},
     "engine": {"label": "мойка подкапотного пространства", "price": 55},
 }
+
+
+@contextmanager
+def generation_lock(final_output_dir):
+    lock_path = final_output_dir.with_name(f".{final_output_dir.name}.lock")
+    fd = None
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, str(os.getpid()).encode("ascii"))
+    except FileExistsError:
+        fail(f"уже выполняется другая генерация в {final_output_dir}; если процесс завершился аварийно, удалите {lock_path}")
+
+    try:
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+        lock_path.unlink(missing_ok=True)
 
 
 def fail(message):
@@ -454,19 +474,22 @@ def main():
         if leftovers:
             fail("в сгенерированных файлах остались демо-значения: " + ", ".join(leftovers))
 
-        backup_dir = None
-        if final_output_dir.exists():
-            backup_dir = final_output_dir.with_name(f".{final_output_dir.name}-backup-{uuid.uuid4().hex}")
-            final_output_dir.rename(backup_dir)
-        try:
-            output_dir.rename(final_output_dir)
-        except Exception:
+        with generation_lock(final_output_dir):
+            backup_dir = None
+            if final_output_dir.exists():
+                if not args.force:
+                    fail(f"output already exists: {final_output_dir}; use --force")
+                backup_dir = final_output_dir.with_name(f".{final_output_dir.name}-backup-{uuid.uuid4().hex}")
+                final_output_dir.rename(backup_dir)
+            try:
+                output_dir.rename(final_output_dir)
+            except Exception:
+                if backup_dir and backup_dir.exists():
+                    backup_dir.rename(final_output_dir)
+                raise
             if backup_dir and backup_dir.exists():
-                backup_dir.rename(final_output_dir)
-            raise
-        if backup_dir and backup_dir.exists():
-            shutil.rmtree(backup_dir)
-        published = True
+                shutil.rmtree(backup_dir)
+            published = True
     finally:
         if not published:
             shutil.rmtree(output_dir, ignore_errors=True)

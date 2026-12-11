@@ -136,6 +136,15 @@ def main():
         assert 'value="wax"' not in extras_html
         assert 'ceramic_boost: { label: "усиленный кварцевый состав", price: 90 }' in extras_js
 
+        locked_output = temp_dir / "locked-site"
+        lock_path = temp_dir / ".locked-site.lock"
+        lock_path.write_text("other process", encoding="utf-8")
+        result = run_adapter(config_path, locked_output)
+        assert result.returncode != 0, "generation unexpectedly succeeded with an existing lock"
+        assert "уже выполняется другая генерация" in result.stderr
+        assert not locked_output.exists()
+        lock_path.unlink()
+
         invalid_cases = [
             ("phone_href", lambda item: item["business"].update(phone_href="+375-abc"), "phone_href"),
             ("price_key", lambda item: item["prices"].update(ppff=100), "неизвестные ключи prices"),
