@@ -415,6 +415,7 @@ def main():
         fail(f"output already exists: {final_output_dir}; use --force")
     final_output_dir.parent.mkdir(parents=True, exist_ok=True)
     output_dir = Path(tempfile.mkdtemp(prefix=f".{final_output_dir.name}-build-", dir=final_output_dir.parent))
+    output_dir.chmod(0o755)
     published = False
 
     try:

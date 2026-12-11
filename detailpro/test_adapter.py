@@ -2,6 +2,7 @@
 """Repeatable smoke tests for adapt_template.py."""
 
 import json
+import stat
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,8 @@ def main():
         assert_contains(html, "https://t.me/shinelab_minsk")
         assert_contains(app_js, "https://t.me/shinelab_minsk")
         assert_contains(css, "--accent: #2878ff;")
+        output_mode = stat.S_IMODE(output.stat().st_mode)
+        assert output_mode & 0o005, oct(output_mode)
         for artifact in (html, app_js):
             assert_not_contains(artifact, "detailpro_demo")
             assert_not_contains(artifact, "+375290000000")
