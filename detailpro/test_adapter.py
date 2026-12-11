@@ -142,6 +142,17 @@ def main():
         validation = run_validator(seoed_output, production=True)
         assert validation.returncode == 0, validation.stderr
 
+        reordered_canonical_html_path = seoed_output / "index.html"
+        reordered_canonical_html = reordered_canonical_html_path.read_text(encoding="utf-8")
+        original_canonical = '<link rel="canonical" href="https://client.example/detailing/">'
+        assert original_canonical in reordered_canonical_html
+        reordered_canonical_html_path.write_text(
+            reordered_canonical_html.replace(original_canonical, '<link href="https://client.example/detailing/" rel="canonical">'),
+            encoding="utf-8",
+        )
+        validation = run_validator(seoed_output, production=True)
+        assert validation.returncode == 0, validation.stderr
+
         demo_validation = run_validator(ROOT)
         assert demo_validation.returncode != 0
         assert "detailpro_demo" in demo_validation.stderr
