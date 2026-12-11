@@ -30,9 +30,15 @@ def main():
     html = index_path.read_text(encoding="utf-8")
 
     problems = []
-    for marker in DEMO_MARKERS:
-        if marker in html:
-            problems.append(f"осталось демо-значение в index.html: {marker}")
+    text_files = {"index.html": html}
+    for relative in ("assets/app.js", "assets/styles.css"):
+        path = site / relative
+        if path.is_file():
+            text_files[relative] = path.read_text(encoding="utf-8")
+    for relative, text in text_files.items():
+        for marker in DEMO_MARKERS:
+            if marker in text:
+                problems.append(f"осталось демо-значение в {relative}: {marker}")
 
     local_refs = sorted(set(ASSET_REF.findall(html)))
     missing = [ref for ref in local_refs if not (site / ref).is_file()]
