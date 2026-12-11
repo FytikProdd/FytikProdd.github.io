@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Repeatable smoke tests for adapt_template.py."""
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+ADAPTER = ROOT / "adapt_template.py"
+EXAMPLE_CONFIG = ROOT / "client.config.example.json"
+
+
+def load_config():
+    return json.loads(EXAMPLE_CONFIG.read_text(encoding="utf-8"))
+
+
+def write_config(directory, config):
+    path = directory / "client.config.json"
+    path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def run_adapter(config_path, output_dir):
+    return subprocess.run(
+        [sys.executable, str(ADAPTER), str(config_path), "--output", str(output_dir), "--force"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def assert_contains(path, needle):
+    content = path.read_text(encoding="utf-8")
+    assert needle in content, f"{needle!r} not found in {path}"
+
+
+def assert_not_contains(path, needle):
+    content = path.read_text(encoding="utf-8")
+    assert needle not in content, f"unexpected {needle!r} in {path}"
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="detailpro-adapter-test-") as temp:
+        temp_dir = Path(temp)
+
+        config = load_config()
+        config_path = write_config(temp_dir, config)
+        output = temp_dir / "generated"
+        result = run_adapter(config_path, output)
+        assert result.returncode == 0, result.stderr
+
+        html = output / "index.html"
+        app_js = output / "assets" / "app.js"
+        css = output / "assets" / "styles.css"
+        assert_contains(html, "ShineLab")
+        assert_contains(html, "tel:+375291234567")
+        assert_contains(html, "https://t.me/shinelab_minsk")
+        assert_contains(app_js, "https://t.me/shinelab_minsk")
+        assert_contains(css, "--accent: #2878ff;")
+        for artifact in (html, app_js):
+            assert_not_contains(artifact, "detailpro_demo")
+            assert_not_contains(artifact, "+375290000000")
+            assert_not_contains(artifact, "Демонстрационный шаблон")
+
+        renamed = load_config()
+        renamed["packages"][0]["name"] = "City Wash"
+        renamed["packages"][0]["price"] = 70
+        renamed["packages"][1]["name"] = "Sale Ready"
+        renamed["packages"][1]["price"] = 430
+        renamed["packages"][2]["name"] = "Armor Plus"
+        renamed["packages"][2]["price"] = 820
+        renamed["prices"].update({"wash": 70, "interior": 320, "ppf": 1800})
+        renamed_path = write_config(temp_dir, renamed)
+        renamed_output = temp_dir / "renamed"
+        result = run_adapter(renamed_path, renamed_output)
+        assert result.returncode == 0, result.stderr
+        renamed_html = renamed_output / "index.html"
+        renamed_js = renamed_output / "assets" / "app.js"
+        for text in ('data-package="City Wash"', 'data-package-price="от 430 BYN"', 'data-package="Armor Plus"'):
+            assert_contains(renamed_html, text)
+        assert_contains(renamed_js, 'wash: { label: "Детейлинг-мойка", base: 70 }')
+        assert_contains(renamed_js, 'ppf: { label: "Оклейка PPF", base: 1800 }')
+
+        limited = load_config()
+        limited["enabled_services"] = ["wash", "interior", "presale"]
+        limited_path = write_config(temp_dir, limited)
+        limited_output = temp_dir / "limited"
+        result = run_adapter(limited_path, limited_output)
+        assert result.returncode == 0, result.stderr
+        limited_html = (limited_output / "index.html").read_text(encoding="utf-8")
+        limited_js = (limited_output / "assets" / "app.js").read_text(encoding="utf-8")
+        assert limited_html.count('class="service-card') == 3
+        assert limited_html.count("<option value=") == 3
+        assert 'data-select-service="ppf"' not in limited_html
+        assert "ppf:" not in limited_js
+        assert 'data-select-service="soundproof"' not in limited_html
+        assert "soundproof:" not in limited_js
+
+        invalid_cases = [
+            ("phone_href", lambda item: item["business"].update(phone_href="+375-abc"), "phone_href"),
+            ("price_key", lambda item: item["prices"].update(ppff=100), "неизвестные ключи prices"),
+            ("color", lambda item: item["colors"].update(accent="red"), "HEX"),
+            ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
+        ]
+        for name, mutate, expected_error in invalid_cases:
+            invalid = load_config()
+            mutate(invalid)
+            invalid_path = write_config(temp_dir, invalid)
+            invalid_output = temp_dir / f"invalid-{name}"
+            result = run_adapter(invalid_path, invalid_output)
+            assert result.returncode != 0, f"{name}: invalid config unexpectedly passed"
+            assert expected_error in result.stderr, f"{name}: {expected_error!r} not found in {result.stderr}"
+
+    print("OK: adapter smoke tests passed")
+
+
+if __name__ == "__main__":
+    main()

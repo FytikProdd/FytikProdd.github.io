@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""Generate a client-specific static copy of the DetailPro template.
+
+Usage:
+    python3 adapt_template.py client.config.example.json --output ../client-demo
+
+The script intentionally uses only Python standard library. It is tied to the
+current template markup, so rerun tests after changing index.html.
+"""
+
+import argparse
+import json
+import re
+import shutil
+import sys
+from html import escape
+from pathlib import Path
+
+TEMPLATE_ROOT = Path(__file__).resolve().parent
+
+DEFAULT_PACKAGES = [
+    {
+        "name": "Express Care",
+        "price": 60,
+        "features": [
+            "двухфазная мойка кузова;",
+            "чистка колёс и арок;",
+            "протирка стёкол и пластика;",
+            "чернение резины.",
+        ],
+    },
+    {
+        "name": "Deep Reset",
+        "price": 390,
+        "features": [
+            "мойка и подготовка кузова;",
+            "химчистка салона;",
+            "лёгкая полировка отдельных зон;",
+            "кондиционирование пластика и кожи.",
+        ],
+    },
+    {
+        "name": "Protect Finish",
+        "price": 750,
+        "features": [
+            "подготовительная полировка;",
+            "керамическое покрытие;",
+            "защита фар и зон риска;",
+            "финальный контроль качества.",
+        ],
+    },
+]
+
+SERVICE_KEYS = ["wash", "interior", "polishing", "ceramic", "ppf", "presale", "soundproof"]
+SERVICE_LABELS = {
+    "wash": "Детейлинг-мойка",
+    "interior": "Химчистка салона",
+    "polishing": "Полировка кузова",
+    "ceramic": "Керамическое покрытие",
+    "ppf": "Оклейка PPF",
+    "presale": "Подготовка к продаже",
+    "soundproof": "Шумоизоляция",
+}
+DEFAULT_PRICES = {
+    "wash": 60,
+    "interior": 300,
+    "polishing": 300,
+    "ceramic": 450,
+    "ppf": 1700,
+    "presale": 390,
+    "soundproof": 950,
+}
+DEFAULT_EXTRAS = {
+    "wax": {"label": "быстрый воск или силант", "price": 35},
+    "glass": {"label": "полировка стёкол", "price": 70},
+    "engine": {"label": "мойка подкапотного пространства", "price": 55},
+}
+
+
+def fail(message):
+    print(f"ERROR: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def replace_required(text, old, new, label):
+    if old not in text:
+        fail(f"не найден фрагмент для замены: {label}")
+    return text.replace(old, new)
+
+
+def replace_meta_content(html, pattern, new_value, label):
+    updated, count = re.subn(pattern, lambda m: m.group(1) + escape(new_value, quote=True) + m.group(3), html, count=1)
+    if count != 1:
+        fail(f"не удалось заменить meta: {label}")
+    return updated
+
+
+def js_string(value):
+    return json.dumps(str(value), ensure_ascii=False).replace("</", "<\\/")
+
+
+def regenerate_js_config(app_js, prices, extras, service_keys):
+    price_lines = ["const prices = {"]
+    for key in service_keys:
+        price_lines.append(f"  {key}: {{ label: {js_string(SERVICE_LABELS[key])}, base: {int(prices[key])} }},")
+    price_lines[-1] = price_lines[-1].rstrip(",")
+    price_lines.append("};")
+    prices_block = "\n".join(price_lines)
+
+    extra_lines = ["const extras = {"]
+    extra_items = list(extras.items())
+    for index, (key, item) in enumerate(extra_items):
+        comma = "," if index < len(extra_items) - 1 else ""
+        extra_lines.append(f"  {key}: {{ label: {js_string(item['label'])}, price: {int(item['price'])} }}{comma}")
+    extra_lines.append("};")
+    extras_block = "\n".join(extra_lines)
+
+    app_js, count = re.subn(r"const prices = \{.*?\n\};", prices_block, app_js, count=1, flags=re.S)
+    if count != 1:
+        fail("не удалось заменить блок prices в assets/app.js")
+    app_js, count = re.subn(r"const extras = \{.*?\n\};", extras_block, app_js, count=1, flags=re.S)
+    if count != 1:
+        fail("не удалось заменить блок extras в assets/app.js")
+    return app_js
+
+
+def replace_service_price(html, key, price):
+    pattern = rf'(<div class="service-meta"><span>от )\d+( BYN</span><button class="text-button" type="button" data-select-service="{key}">)'
+    updated, count = re.subn(pattern, rf"\g<1>{int(price)}\g<2>", html, count=1)
+    if count != 1:
+        fail(f"не удалось заменить цену карточки услуги {key}")
+    return updated
+
+
+def replace_quick_strip(html, prices, service_keys):
+    replacements = {
+        "wash": ("Мойка от 60 BYN", f"Мойка от {int(prices['wash'])} BYN"),
+        "interior": ("Химчистка от 300 BYN", f"Химчистка от {int(prices['interior'])} BYN"),
+        "polishing": ("Полировка от 300 BYN", f"Полировка от {int(prices['polishing'])} BYN"),
+        "ppf": ("PPF от 1700 BYN", f"PPF от {int(prices['ppf'])} BYN"),
+    }
+    for key, (old, new) in replacements.items():
+        if key in service_keys:
+            html = replace_required(html, old, new, f"quick strip {old}")
+        else:
+            html = re.sub(rf"\s*<span>{re.escape(old)}</span>", "", html, count=1)
+    return html
+
+
+def remove_disabled_services(html, disabled_keys):
+    for key in disabled_keys:
+        card_pattern = rf'\s*<article class="service-card(?: featured-service)?">(?:(?!</article>).)*data-select-service="{re.escape(key)}"(?:(?!</article>).)*</article>'
+        html, count = re.subn(card_pattern, "", html, count=1, flags=re.S)
+        if count != 1:
+            fail(f"не удалось удалить карточку отключённой услуги {key}")
+        option_pattern = rf'\s*<option value="{re.escape(key)}"[^>]*>[^<]+</option>'
+        html, count = re.subn(option_pattern, "", html, count=1)
+        if count != 1:
+            fail(f"не удалось удалить option отключённой услуги {key}")
+    return html
+
+
+def replace_packages(html, packages):
+    if len(packages) != 3:
+        fail("в config.packages должно быть ровно 3 пакета")
+    original_names = [item["name"] for item in DEFAULT_PACKAGES]
+    for original_name, package in zip(original_names, packages):
+        features = "\n".join(f"              <li>{escape(str(feature))}</li>" for feature in package["features"])
+        pattern = (
+            rf'<h3>{re.escape(original_name)}</h3>\s*'
+            r'(<p class="price">)от \d+ BYN(</p>)\s*'
+            r'<ul>.*?</ul>\s*'
+            rf'(<a class="[^"]+" href="#booking" data-package="){re.escape(original_name)}'
+            r'(" data-package-price=")от \d+ BYN(">Выбрать пакет</a>)'
+        )
+
+        def repl(match):
+            return (
+                f'<h3>{escape(str(package["name"]))}</h3>\n'
+                f'            {match.group(1)}от {int(package["price"])} BYN{match.group(2)}\n'
+                f'            <ul>\n{features}\n            </ul>\n'
+                f'            {match.group(3)}{escape(str(package["name"]), quote=True)}'
+                f'{match.group(4)}от {int(package["price"])} BYN{match.group(5)}'
+            )
+
+        html, count = re.subn(pattern, repl, html, count=1, flags=re.S)
+        if count != 1:
+            fail(f"не удалось заменить пакет {original_name}")
+    return html
+
+
+def replace_colors(css, colors):
+    for key in ("accent", "accent_2", "accent_dark"):
+        value = colors.get(key)
+        if not value:
+            continue
+        css_key = key.replace("_", "-")
+        pattern = rf"--{css_key}:\s*#[0-9a-fA-F]{{6}};"
+        updated, count = re.subn(pattern, f"--{css_key}: {value};", css, count=1)
+        if count != 1:
+            fail(f"не удалось заменить CSS-переменную --{css_key}")
+        css = updated
+    return css
+
+
+def apply_html_config(html, config):
+    business = config["business"]
+    seo = config.get("seo", {})
+    hero = config.get("hero", {})
+    prices = config["prices"]
+    packages = config.get("packages", DEFAULT_PACKAGES)
+
+    name = business["name"]
+    brand_parts = business.get("brand_parts")
+    if brand_parts and len(brand_parts) == 2:
+        brand_html = f"{escape(brand_parts[0])}<span>{escape(brand_parts[1])}</span>"
+    else:
+        brand_html = escape(name)
+    initials = escape(business.get("brand_initials", "".join(part[0] for part in name.split()[:2]).upper()))
+
+    html = replace_required(html, "<title>DetailPro — детейлинг, полировка и защита автомобиля в Минске</title>", f"<title>{escape(seo.get('title', f'{name} — детейлинг и защита автомобиля'))}</title>", "title")
+    html = replace_meta_content(html, r'(<meta name="description" content=")(.*?)(">)', seo.get("description", "Детейлинг, полировка, керамика, PPF и химчистка. Быстрый расчёт стоимости и запись через Telegram."), "description")
+    html = replace_meta_content(html, r'(<meta property="og:title" content=")(.*?)(">)', seo.get("og_title", f"{name} — детейлинг и защита автомобиля"), "og:title")
+    html = replace_meta_content(html, r'(<meta property="og:description" content=")(.*?)(">)', seo.get("og_description", "Услуги, цены, калькулятор и запись в Telegram."), "og:description")
+    if seo.get("robots"):
+        html = replace_required(html, '<meta name="robots" content="noindex,nofollow">', f'<meta name="robots" content="{escape(seo["robots"], quote=True)}">', "robots")
+
+    html = replace_required(html, '"name": "DetailPro Demo",', f'"name": {js_string(business.get("schema_name", name))},', "schema name")
+    html = replace_required(html, '"telephone": "+375290000000",', f'"telephone": {js_string(business["phone_href"])},', "schema telephone")
+    html = replace_required(html, '"addressLocality": "Минск",', f'"addressLocality": {js_string(business.get("city_schema", "Минск"))},', "schema city")
+
+    if not business.get("keep_demo_notice", False):
+        html = re.sub(r"\s*<div class=\"demo-strip\">.*?</div>\n", "\n", html, count=1)
+
+    html = replace_required(html, 'aria-label="DetailPro — на главную"', f'aria-label="{escape(name, quote=True)} — на главную"', "brand aria")
+    html = html.replace('<span class="brand-mark">DP</span>', f'<span class="brand-mark">{initials}</span>')
+    html = html.replace('<span>Detail<span>Pro</span></span>', f'<span>{brand_html}</span>')
+
+    html = replace_required(html, "Верните автомобилю блеск — с ценой до записи", escape(hero.get("title", "Верните автомобилю блеск — с ценой до записи")), "hero title")
+    html = replace_required(
+        html,
+        "Премиальный уход за кузовом и салоном в Минске. Выберите услугу, получите ориентир стоимости за 30 секунд и отправьте заявку в Telegram.",
+        escape(hero.get("lead", f"Уход за кузовом и салоном в {business.get('city_prepositional', 'Минске')}. Выберите услугу, получите ориентир стоимости за 30 секунд и отправьте заявку в Telegram.")),
+        "hero lead",
+    )
+
+    telegram = business["telegram"].lstrip("@")
+    html = html.replace("https://t.me/detailpro_demo", f"https://t.me/{telegram}")
+    html = html.replace("@detailpro_demo", f"@{telegram}")
+    html = html.replace("tel:+375290000000", f"tel:{escape(business['phone_href'], quote=True)}")
+    html = html.replace("+375 29 000-00-00", escape(business["phone_display"]))
+    html = replace_required(html, "Минск, адрес студии", escape(business["address"]), "address")
+    html = replace_required(html, "Пн–Сб, 9:00–20:00", escape(business["hours"]), "hours")
+    html = replace_required(
+        html,
+        "Демонстрационный шаблон для студий детейлинга. Не является сайтом реальной компании.",
+        escape(business.get("footer_note", f"{name}. Детейлинг, защита и уход за автомобилем.")),
+        "footer note",
+    )
+
+    service_keys = config.get("enabled_services", SERVICE_KEYS)
+    invalid_keys = [key for key in service_keys if key not in SERVICE_KEYS]
+    if invalid_keys:
+        fail("неизвестные услуги в enabled_services: " + ", ".join(invalid_keys))
+    if not service_keys:
+        fail("enabled_services не может быть пустым")
+    disabled_keys = [key for key in SERVICE_KEYS if key not in service_keys]
+
+    html = replace_quick_strip(html, prices, service_keys)
+    for key in service_keys:
+        html = replace_service_price(html, key, prices[key])
+    html = remove_disabled_services(html, disabled_keys)
+    html = replace_packages(html, packages)
+    return html
+
+
+def copy_images(output_dir, config_path, images):
+    copied = []
+    missing = []
+    for target, source in images.items():
+        target_rel = Path(target)
+        if target_rel.is_absolute() or ".." in target_rel.parts:
+            fail(f"небезопасный путь изображения в config.images: {target}")
+        source_path = (config_path.parent / source).resolve()
+        target_path = output_dir / target_rel
+        if not source_path.exists():
+            missing.append(str(source))
+            continue
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, target_path)
+        copied.append((source, target))
+    return copied, missing
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Adapt DetailPro static template from a JSON client config.")
+    parser.add_argument("config", type=Path, help="path to client JSON config")
+    parser.add_argument("--output", type=Path, required=True, help="output directory for the generated static site")
+    parser.add_argument("--force", action="store_true", help="replace output directory if it exists")
+    args = parser.parse_args()
+
+    config_path = args.config.resolve()
+    if not config_path.exists():
+        fail(f"config not found: {config_path}")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+
+    for section in ("business", "prices"):
+        if section not in config:
+            fail(f"missing required section `{section}`")
+    for field in ("name", "phone_display", "phone_href", "telegram", "address", "hours"):
+        if not config["business"].get(field):
+            fail(f"missing required business field `{field}`")
+    if not re.fullmatch(r"\+?[0-9]{7,15}", config["business"]["phone_href"]):
+        fail("business.phone_href должен содержать только 7–15 цифр и необязательный знак + в начале")
+    if not re.fullmatch(r"@?[A-Za-z0-9_]{5,32}", config["business"]["telegram"]):
+        fail("business.telegram должен быть валидным Telegram username")
+    for color_key, color_value in config.get("colors", {}).items():
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color_value)):
+            fail(f"colors.{color_key} должен быть HEX-цветом вида #2878ff")
+
+    unknown_price_keys = sorted(set(config["prices"]) - set(DEFAULT_PRICES))
+    if unknown_price_keys:
+        fail("неизвестные ключи prices: " + ", ".join(unknown_price_keys))
+    prices = dict(DEFAULT_PRICES)
+    prices.update(config["prices"])
+    for key, value in prices.items():
+        try:
+            prices[key] = int(value)
+        except (TypeError, ValueError):
+            fail(f"prices.{key} должен быть числом")
+        if prices[key] <= 0:
+            fail(f"prices.{key} должен быть больше нуля")
+    config["prices"] = prices
+    for package in config.get("packages", DEFAULT_PACKAGES):
+        if not package.get("name") or not package.get("features"):
+            fail("каждый package должен содержать name и непустой features")
+        try:
+            if int(package["price"]) <= 0:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            fail(f"package {package.get('name', 'без названия')} должен содержать положительную числовую price")
+    extras = config.get("extras", DEFAULT_EXTRAS)
+
+    output_dir = args.output.resolve()
+    if output_dir.exists():
+        if not args.force:
+            fail(f"output already exists: {output_dir}; use --force")
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True)
+
+    shutil.copytree(TEMPLATE_ROOT / "assets", output_dir / "assets")
+    shutil.copy2(TEMPLATE_ROOT / "index.html", output_dir / "index.html")
+
+    html_path = output_dir / "index.html"
+    js_path = output_dir / "assets" / "app.js"
+    css_path = output_dir / "assets" / "styles.css"
+
+    html = html_path.read_text(encoding="utf-8")
+    html = apply_html_config(html, config)
+    html_path.write_text(html, encoding="utf-8")
+
+    app_js = js_path.read_text(encoding="utf-8")
+    service_keys = config.get("enabled_services", SERVICE_KEYS)
+    app_js = regenerate_js_config(app_js, prices, extras, service_keys)
+    app_js = app_js.replace("detailpro_demo", config["business"]["telegram"].lstrip("@"))
+    js_path.write_text(app_js, encoding="utf-8")
+
+    css = css_path.read_text(encoding="utf-8")
+    css = replace_colors(css, config.get("colors", {}))
+    css_path.write_text(css, encoding="utf-8")
+
+    copied, missing = copy_images(output_dir, config_path, config.get("images", {}))
+
+    leftovers = []
+    generated_files = {
+        "index.html": html_path.read_text(encoding="utf-8"),
+        "assets/app.js": js_path.read_text(encoding="utf-8"),
+    }
+    for filename, generated in generated_files.items():
+        for marker in ("detailpro_demo", "+375290000000", "Демонстрационный шаблон"):
+            if marker in generated:
+                leftovers.append(f"{filename}: {marker}")
+    if leftovers:
+        fail("в сгенерированных файлах остались демо-значения: " + ", ".join(leftovers))
+
+    print(f"OK: generated {output_dir}")
+    print(f"images replaced: {len(copied)}")
+    if missing:
+        print("WARNING: image sources not found: " + ", ".join(missing))
+    print("Next: replace remaining stock photos, verify prices/services, publish, then run test_template.py against the local URL.")
+
+
+if __name__ == "__main__":
+    main()
