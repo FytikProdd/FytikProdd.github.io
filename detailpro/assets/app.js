@@ -40,8 +40,8 @@ function setBookingEstimate(value) {
   selectedEstimate.hidden = !value;
 }
 
-function roundPrice(value) {
-  return Math.round(value / 10) * 10;
+function roundPrice(value, minimum = 0) {
+  return Math.max(minimum, Math.round(value / 10) * 10);
 }
 
 function currentCalculation() {
@@ -61,7 +61,7 @@ function currentCalculation() {
     service,
     carClass,
     selectedExtras,
-    total: roundPrice(total)
+    total: roundPrice(total, service.base)
   };
 }
 
