@@ -19,7 +19,7 @@ import uuid
 from contextlib import contextmanager
 from html import escape
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 TEMPLATE_ROOT = Path(__file__).resolve().parent
 
@@ -297,6 +297,30 @@ def apply_html_config(html, config):
     html = replace_meta_content(html, r'(<meta name="description" content=")(.*?)(">)', seo.get("description", "Детейлинг, полировка, керамика, PPF и химчистка. Быстрый расчёт стоимости и запись через Telegram."), "description")
     html = replace_meta_content(html, r'(<meta property="og:title" content=")(.*?)(">)', seo.get("og_title", f"{name} — детейлинг и защита автомобиля"), "og:title")
     html = replace_meta_content(html, r'(<meta property="og:description" content=")(.*?)(">)', seo.get("og_description", "Услуги, цены, калькулятор и запись в Telegram."), "og:description")
+    canonical_url = seo.get("canonical_url", "")
+    if canonical_url:
+        og_type_tag = '<meta property="og:type" content="website">'
+        html = replace_required(
+            html,
+            og_type_tag,
+            og_type_tag
+            + f'\n  <meta property="og:url" content="{escape(canonical_url, quote=True)}">'
+            + f'\n  <link rel="canonical" href="{escape(canonical_url, quote=True)}">',
+            "canonical url",
+        )
+        configured_image = seo.get("og_image", "") or "assets/img/2-150337678035.jpg"
+        if urlparse(configured_image).scheme:
+            og_image_url = configured_image
+        else:
+            canonical_base = canonical_url if canonical_url.endswith("/") else canonical_url + "/"
+            og_image_url = urljoin(canonical_base, configured_image)
+        html = replace_meta_content(html, r'(<meta property="og:image" content=")(.*?)(">)', og_image_url, "og:image")
+        html = replace_required(
+            html,
+            '"telephone": "+375290000000",',
+            f'"telephone": "+375290000000",\n    "url": {js_string(canonical_url)},',
+            "schema url",
+        )
     if seo.get("robots"):
         html = replace_required(html, '<meta name="robots" content="noindex,nofollow">', f'<meta name="robots" content="{escape(seo["robots"], quote=True)}">', "robots")
 
@@ -428,6 +452,42 @@ def main():
         localhost_http = parsed_endpoint.scheme == "http" and parsed_endpoint.hostname in {"localhost", "127.0.0.1"}
         if (parsed_endpoint.scheme != "https" and not localhost_http) or not parsed_endpoint.netloc:
             fail("integrations.lead_endpoint должен быть HTTPS URL, а для локального теста — http://localhost или http://127.0.0.1")
+    seo = config.get("seo", {})
+    if not isinstance(seo, dict):
+        fail("seo должен быть объектом")
+    canonical_url = seo.get("canonical_url", "")
+    if canonical_url is None:
+        canonical_url = ""
+    if not isinstance(canonical_url, str):
+        fail("seo.canonical_url должен быть строкой")
+    canonical_url = canonical_url.strip()
+    seo["canonical_url"] = canonical_url
+    if canonical_url:
+        parsed_canonical = urlparse(canonical_url)
+        if parsed_canonical.scheme != "https" or not parsed_canonical.netloc or parsed_canonical.username or parsed_canonical.fragment or parsed_canonical.query or any(char.isspace() for char in canonical_url):
+            fail("seo.canonical_url должен быть HTTPS URL без query, fragment и пробелов")
+        if not parsed_canonical.path and not canonical_url.endswith("/"):
+            canonical_url += "/"
+            seo["canonical_url"] = canonical_url
+        elif parsed_canonical.path != "/" and not canonical_url.endswith("/"):
+            fail("seo.canonical_url для статической страницы в подкаталоге должен заканчиваться на /")
+    og_image = seo.get("og_image", "")
+    if og_image is None:
+        og_image = ""
+    if not isinstance(og_image, str):
+        fail("seo.og_image должен быть строкой")
+    og_image = og_image.strip()
+    seo["og_image"] = og_image
+    if og_image:
+        parsed_image = urlparse(og_image)
+        if parsed_image.scheme:
+            if parsed_image.scheme != "https" or not parsed_image.netloc or any(char.isspace() for char in og_image):
+                fail("seo.og_image должен быть корректным HTTPS URL или относительным путём внутри сайта")
+        if not parsed_image.scheme:
+            if og_image.startswith("/") or ".." in og_image.split("/") or "\\" in og_image or any(char.isspace() for char in og_image):
+                fail("seo.og_image должен быть безопасным относительным путём без пробелов")
+            if not canonical_url:
+                fail("seo.og_image как относительный путь требует seo.canonical_url")
     for color_key, color_value in config.get("colors", {}).items():
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color_value)):
             fail(f"colors.{color_key} должен быть HEX-цветом вида #2878ff")

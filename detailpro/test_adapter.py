@@ -116,6 +116,20 @@ def main():
         assert ">Отправить заявку</button>" in endpointed_html
         assert "Заявка отправляется напрямую менеджеру студии" in endpointed_html
 
+        seoed = load_config()
+        seoed["seo"]["canonical_url"] = "https://client.example/detailing/"
+        seoed["seo"]["robots"] = "index,follow"
+        seoed_path = write_config(temp_dir, seoed)
+        seoed_output = temp_dir / "seoed"
+        result = run_adapter(seoed_path, seoed_output)
+        assert result.returncode == 0, result.stderr
+        seoed_html = (seoed_output / "index.html").read_text(encoding="utf-8")
+        assert '<meta name="robots" content="index,follow">' in seoed_html
+        assert '<meta property="og:url" content="https://client.example/detailing/">' in seoed_html
+        assert '<link rel="canonical" href="https://client.example/detailing/">' in seoed_html
+        assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.jpg">' in seoed_html
+        assert '"url": "https://client.example/detailing/"' in seoed_html
+
         reordered = load_config()
         reordered["packages"][0]["name"] = "Deep Reset"
         reordered["packages"][0]["price"] = 111
@@ -164,6 +178,10 @@ def main():
             ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
             ("extra_key", lambda item: item.update(extras={"bad-key": {"label": "x", "price": 10}}), "валидным JS-идентификатором"),
             ("endpoint", lambda item: item["integrations"].update(lead_endpoint="http://example.com/worker"), "HTTPS URL"),
+            ("canonical", lambda item: item["seo"].update(canonical_url="http://client.example/"), "seo.canonical_url"),
+            ("canonical_slash", lambda item: item["seo"].update(canonical_url="https://client.example/detailing"), "заканчиваться на /"),
+            ("og_image", lambda item: item["seo"].update(og_image="../secret.jpg"), "seo.og_image"),
+            ("og_image_without_canonical", lambda item: item["seo"].update(og_image="assets/img/2-150337678035.jpg"), "требует seo.canonical_url"),
         ]
         for name, mutate, expected_error in invalid_cases:
             invalid = load_config()
