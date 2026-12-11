@@ -127,7 +127,7 @@ def main():
         assert '<meta name="robots" content="index,follow">' in seoed_html
         assert '<meta property="og:url" content="https://client.example/detailing/">' in seoed_html
         assert '<link rel="canonical" href="https://client.example/detailing/">' in seoed_html
-        assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.jpg">' in seoed_html
+        assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.webp">' in seoed_html
         assert '"url": "https://client.example/detailing/"' in seoed_html
 
         og_only = load_config()
@@ -170,6 +170,29 @@ def main():
         assert 'value="wax"' not in extras_html
         assert 'ceramic_boost: { label: "усиленный кварцевый состав", price: 90 }' in extras_js
 
+        photo_dir = temp_dir / "photos"
+        photo_dir.mkdir()
+        (photo_dir / "real-polishing.jpg").write_bytes(b"jpg-demo-bytes")
+        (photo_dir / "real-hero.png").write_bytes(b"png-demo-bytes")
+        imaged = load_config()
+        imaged["images"] = {
+            "assets/img/pexels-5233261.webp": "photos/real-polishing.jpg",
+            "assets/img/2-150337678035.webp": "photos/real-hero.png",
+        }
+        imaged_path = write_config(temp_dir, imaged)
+        imaged_output = temp_dir / "imaged"
+        result = run_adapter(imaged_path, imaged_output)
+        assert result.returncode == 0, result.stderr
+        imaged_html = (imaged_output / "index.html").read_text(encoding="utf-8")
+        assert (imaged_output / "assets/img/pexels-5233261.jpg").read_bytes() == b"jpg-demo-bytes"
+        assert (imaged_output / "assets/img/2-150337678035.png").read_bytes() == b"png-demo-bytes"
+        assert not (imaged_output / "assets/img/pexels-5233261.webp").exists()
+        assert not (imaged_output / "assets/img/2-150337678035.webp").exists()
+        assert "assets/img/pexels-5233261.jpg" in imaged_html
+        assert "assets/img/2-150337678035.png" in imaged_html
+        assert "assets/img/pexels-5233261.webp" not in imaged_html
+        assert "assets/img/2-150337678035.webp" not in imaged_html
+
         locked_output = temp_dir / "locked-site"
         lock_path = temp_dir / ".locked-site.lock"
         lock_path.write_text("other process", encoding="utf-8")
@@ -184,12 +207,14 @@ def main():
             ("price_key", lambda item: item["prices"].update(ppff=100), "неизвестные ключи prices"),
             ("color", lambda item: item["colors"].update(accent="red"), "HEX"),
             ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
+            ("image_scope", lambda item: item.update(images={"assets/app.js": "x.jpg"}), "assets/img/"),
+            ("image_type", lambda item: item.update(images=[]), "config.images"),
             ("extra_key", lambda item: item.update(extras={"bad-key": {"label": "x", "price": 10}}), "валидным JS-идентификатором"),
             ("endpoint", lambda item: item["integrations"].update(lead_endpoint="http://example.com/worker"), "HTTPS URL"),
             ("canonical", lambda item: item["seo"].update(canonical_url="http://client.example/"), "seo.canonical_url"),
             ("canonical_slash", lambda item: item["seo"].update(canonical_url="https://client.example/detailing"), "заканчиваться на /"),
             ("og_image", lambda item: item["seo"].update(og_image="../secret.jpg"), "seo.og_image"),
-            ("og_image_without_canonical", lambda item: item["seo"].update(og_image="assets/img/2-150337678035.jpg"), "требует seo.canonical_url"),
+            ("og_image_without_canonical", lambda item: item["seo"].update(og_image="assets/img/2-150337678035.webp"), "требует seo.canonical_url"),
         ]
         for name, mutate, expected_error in invalid_cases:
             invalid = load_config()

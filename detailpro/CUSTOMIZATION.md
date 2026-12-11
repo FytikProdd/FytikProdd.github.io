@@ -41,12 +41,12 @@ python3 make_client_preview.py client.config.json --output previews/client
 
 ```json
 "images": {
-  "assets/img/pexels-5233261.jpg": "photos/polishing-real.jpg",
-  "assets/img/pexels-14615257.jpg": "photos/result-real.jpg"
+  "assets/img/pexels-5233261.webp": "photos/polishing-real.jpg",
+  "assets/img/pexels-14615257.webp": "photos/result-real.jpg"
 }
 ```
 
-Ключ — файл в шаблоне, значение — реальный файл клиента относительно расположения JSON-конфига. После замены всё равно нужно вручную поправить `alt`, потому что подпись должна описывать реальное фото.
+Ключ — файл в шаблоне внутри `assets/img/`, значение — реальный файл клиента относительно расположения JSON-конфига. Поддерживаются `.jpg`, `.jpeg`, `.png`, `.webp`, `.avif`; если расширение отличается от демонстрационного файла, генератор сохранит правильное расширение клиентского файла и сам обновит ссылки в HTML. После замены всё равно нужно вручную поправить `alt`, потому что подпись должна описывать реальное фото.
 
 `make_client_preview.py` создаёт `desktop-hero.png`, `mobile-hero.png` и аккуратный `index.html` contact sheet. Их можно отправить клиенту как бесплатный первый экран, не отдавая весь сайт до оплаты.
 

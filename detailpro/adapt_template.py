@@ -317,7 +317,7 @@ def apply_html_config(html, config):
     configured_image = seo.get("og_image", "")
     og_image_url = ""
     if canonical_url:
-        configured_image = configured_image or "assets/img/2-150337678035.jpg"
+        configured_image = configured_image or "assets/img/2-150337678035.webp"
         if urlparse(configured_image).scheme:
             og_image_url = configured_image
         else:
@@ -403,22 +403,46 @@ def apply_html_config(html, config):
     return html
 
 
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
+
+
 def copy_images(output_dir, config_path, images):
+    if not isinstance(images, dict):
+        fail("config.images должен быть объектом")
     copied = []
     missing = []
+    rewrites = {}
     for target, source in images.items():
+        if not isinstance(target, str) or not isinstance(source, str):
+            fail("ключи и значения config.images должны быть строками")
+        if "\\" in target:
+            fail(f"небезопасный путь изображения в config.images: {target}")
         target_rel = Path(target)
         if target_rel.is_absolute() or ".." in target_rel.parts:
             fail(f"небезопасный путь изображения в config.images: {target}")
+        if len(target_rel.parts) < 3 or target_rel.parts[:2] != ("assets", "img"):
+            fail(f"config.images может заменять только файлы внутри assets/img/: {target}")
+        if target_rel.suffix.lower() not in IMAGE_EXTENSIONS:
+            fail(f"неподдерживаемое расширение целевого изображения {target}")
+
         source_path = (config_path.parent / source).resolve()
-        target_path = output_dir / target_rel
         if not source_path.exists():
             missing.append(str(source))
             continue
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_path, target_path)
-        copied.append((source, target))
-    return copied, missing
+        source_suffix = source_path.suffix.lower()
+        if source_suffix not in IMAGE_EXTENSIONS:
+            fail(f"неподдерживаемое расширение исходного изображения {source}")
+
+        final_target_rel = target_rel if target_rel.suffix.lower() == source_suffix else target_rel.with_suffix(source_suffix)
+        final_target_path = output_dir / final_target_rel
+        final_target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, final_target_path)
+        copied.append((source, final_target_rel.as_posix()))
+
+        if final_target_rel != target_rel:
+            (output_dir / target_rel).unlink(missing_ok=True)
+            rewrites[target_rel.as_posix()] = final_target_rel.as_posix()
+    return copied, missing, rewrites
 
 
 def main():
@@ -565,7 +589,12 @@ def main():
         css = replace_colors(css, config.get("colors", {}))
         css_path.write_text(css, encoding="utf-8")
 
-        copied, missing = copy_images(output_dir, config_path, config.get("images", {}))
+        copied, missing, image_rewrites = copy_images(output_dir, config_path, config.get("images", {}))
+        if image_rewrites:
+            html = html_path.read_text(encoding="utf-8")
+            for old_image, new_image in image_rewrites.items():
+                html = html.replace(old_image, new_image)
+            html_path.write_text(html, encoding="utf-8")
 
         leftovers = []
         generated_files = {
