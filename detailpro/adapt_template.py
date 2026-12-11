@@ -308,19 +308,25 @@ def apply_html_config(html, config):
             + f'\n  <link rel="canonical" href="{escape(canonical_url, quote=True)}">',
             "canonical url",
         )
-        configured_image = seo.get("og_image", "") or "assets/img/2-150337678035.jpg"
-        if urlparse(configured_image).scheme:
-            og_image_url = configured_image
-        else:
-            canonical_base = canonical_url if canonical_url.endswith("/") else canonical_url + "/"
-            og_image_url = urljoin(canonical_base, configured_image)
-        html = replace_meta_content(html, r'(<meta property="og:image" content=")(.*?)(">)', og_image_url, "og:image")
         html = replace_required(
             html,
             '"telephone": "+375290000000",',
             f'"telephone": "+375290000000",\n    "url": {js_string(canonical_url)},',
             "schema url",
         )
+    configured_image = seo.get("og_image", "")
+    og_image_url = ""
+    if canonical_url:
+        configured_image = configured_image or "assets/img/2-150337678035.jpg"
+        if urlparse(configured_image).scheme:
+            og_image_url = configured_image
+        else:
+            canonical_base = canonical_url if canonical_url.endswith("/") else canonical_url + "/"
+            og_image_url = urljoin(canonical_base, configured_image)
+    elif configured_image:
+        og_image_url = configured_image
+    if og_image_url:
+        html = replace_meta_content(html, r'(<meta property="og:image" content=")(.*?)(">)', og_image_url, "og:image")
     if seo.get("robots"):
         html = replace_required(html, '<meta name="robots" content="noindex,nofollow">', f'<meta name="robots" content="{escape(seo["robots"], quote=True)}">', "robots")
 

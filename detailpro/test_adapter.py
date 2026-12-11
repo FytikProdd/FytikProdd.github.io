@@ -130,6 +130,14 @@ def main():
         assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.jpg">' in seoed_html
         assert '"url": "https://client.example/detailing/"' in seoed_html
 
+        og_only = load_config()
+        og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
+        og_only_path = write_config(temp_dir, og_only)
+        og_only_output = temp_dir / "og-only"
+        result = run_adapter(og_only_path, og_only_output)
+        assert result.returncode == 0, result.stderr
+        assert_contains(og_only_output / "index.html", '<meta property="og:image" content="https://cdn.example/og-preview.jpg">')
+
         reordered = load_config()
         reordered["packages"][0]["name"] = "Deep Reset"
         reordered["packages"][0]["price"] = 111
