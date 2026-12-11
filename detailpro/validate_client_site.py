@@ -78,18 +78,20 @@ def main():
     for ref in missing:
         problems.append(f"локальный ресурс не найден: {ref}")
 
+    canonical_match = CANONICAL.search(html)
+    canonical_url = canonical_match.group(1) if canonical_match else ""
     og_match = OG_IMAGE.search(html)
     if not og_match:
         problems.append("не найден meta og:image")
     else:
-        canonical_match = CANONICAL.search(html)
-        canonical_url = canonical_match.group(1) if canonical_match else ""
         og_asset = local_og_path(og_match.group(1), canonical_url)
         if og_asset and not (site / og_asset).is_file():
             problems.append(f"og:image указывает на отсутствующий файл: {og_asset}")
 
     robots_match = ROBOTS.search(html)
     if args.production:
+        if not canonical_match:
+            problems.append("production-версия без canonical: невозможно проверить абсолютный og:image и канонический адрес")
         if not robots_match:
             problems.append("не найден meta robots")
         else:

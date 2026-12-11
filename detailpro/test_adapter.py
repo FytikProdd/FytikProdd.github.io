@@ -186,6 +186,17 @@ def main():
         assert validation.returncode != 0
         assert "none" in validation.stderr
 
+        manual_production = load_config()
+        manual_production["seo"]["robots"] = "index,follow"
+        manual_production["seo"]["og_image"] = "https://client.example/assets/img/missing-preview.jpg"
+        manual_production_path = write_config(temp_dir, manual_production)
+        manual_production_output = temp_dir / "manual-production"
+        result = run_adapter(manual_production_path, manual_production_output)
+        assert result.returncode == 0, result.stderr
+        validation = run_validator(manual_production_output, production=True)
+        assert validation.returncode != 0
+        assert "canonical" in validation.stderr
+
         og_only = load_config()
         og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
         og_only_path = write_config(temp_dir, og_only)
