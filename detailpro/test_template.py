@@ -61,6 +61,10 @@ def check_viewport(browser, name, width, height):
     )
     page.wait_for_timeout(1500)
 
+    initial_hidden_estimate = page.locator("#hidden-estimate").input_value()
+    page.locator('[data-package="Deep Reset"]').click()
+    package_estimate = page.locator("#hidden-estimate").input_value()
+
     page.select_option("#service", "ppf")
     page.locator(".segmented label").nth(2).click()
     page.locator(".check-row").first.click()
@@ -82,6 +86,8 @@ def check_viewport(browser, name, width, height):
     )
     result.update(
         estimate=page.text_content("#estimate").strip(),
+        initialHiddenEstimate=initial_hidden_estimate,
+        packageEstimate=package_estimate,
         hiddenEstimate=page.locator("#hidden-estimate").input_value(),
         consoleErrors=errors,
         httpStatus=response.status if response else None,
@@ -117,6 +123,10 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: ошибки консоли {result['consoleErrors']}")
     if result["estimate"] != "от 2380 BYN":
         failures.append(f"{viewport}: неожиданный расчёт {result['estimate']}")
+    if result["initialHiddenEstimate"] != "":
+        failures.append(f"{viewport}: скрытое поле заявки заполнено до выбора услуги")
+    if result["packageEstimate"] != "Пакет: Deep Reset; ориентир: от 390 BYN.":
+        failures.append(f"{viewport}: неожиданный пакет в заявке {result['packageEstimate']}")
 
 if failures:
     print("\nFAILURES:")

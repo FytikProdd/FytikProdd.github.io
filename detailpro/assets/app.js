@@ -58,7 +58,7 @@ function currentCalculation() {
   };
 }
 
-function updateEstimate() {
+function updateEstimate(shouldSave = true) {
   const result = currentCalculation();
   const extraText = result.selectedExtras.length
     ? ` Дополнительно: ${result.selectedExtras.map((item) => item.label).join(', ')}.`
@@ -66,13 +66,16 @@ function updateEstimate() {
 
   estimateNode.textContent = `от ${result.total} BYN`;
   estimateNote.textContent = `${result.service.label}, ${result.carClass.label}.${extraText} Точная цена — после оценки автомобиля.`;
-  hiddenEstimate.value = `${result.service.label}; класс: ${result.carClass.label}; ориентир: от ${result.total} BYN.${extraText}`;
+
+  if (shouldSave) {
+    hiddenEstimate.value = `${result.service.label}; класс: ${result.carClass.label}; ориентир: от ${result.total} BYN.${extraText}`;
+  }
 }
 
 if (calculator) {
-  calculator.addEventListener('input', updateEstimate);
-  calculator.addEventListener('change', updateEstimate);
-  updateEstimate();
+  calculator.addEventListener('input', () => updateEstimate());
+  calculator.addEventListener('change', () => updateEstimate());
+  updateEstimate(false);
 }
 
 document.querySelectorAll('[data-select-service]').forEach((button) => {
@@ -80,6 +83,17 @@ document.querySelectorAll('[data-select-service]').forEach((button) => {
     serviceSelect.value = button.dataset.selectService;
     updateEstimate();
     document.querySelector('#calculator').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+const calculatorCta = document.querySelector('#calculator-cta');
+if (calculatorCta) {
+  calculatorCta.addEventListener('click', () => updateEstimate());
+}
+
+document.querySelectorAll('[data-package]').forEach((button) => {
+  button.addEventListener('click', () => {
+    hiddenEstimate.value = `Пакет: ${button.dataset.package}; ориентир: ${button.dataset.packagePrice}.`;
   });
 });
 
