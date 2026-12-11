@@ -25,12 +25,19 @@ const serviceSelect = document.querySelector('#service');
 const estimateNode = document.querySelector('#estimate');
 const estimateNote = document.querySelector('#estimate-note');
 const hiddenEstimate = document.querySelector('#hidden-estimate');
+const selectedEstimate = document.querySelector('#selected-estimate');
 const bookingForm = document.querySelector('#booking');
 const formStatus = document.querySelector('#form-status');
 const header = document.querySelector('[data-header]');
 
 if (bookingForm) {
   bookingForm.removeAttribute('inert');
+}
+
+function setBookingEstimate(value) {
+  hiddenEstimate.value = value;
+  selectedEstimate.textContent = value ? `Выбрано: ${value}` : '';
+  selectedEstimate.hidden = !value;
 }
 
 function roundPrice(value) {
@@ -68,7 +75,7 @@ function updateEstimate(shouldSave = true) {
   estimateNote.textContent = `${result.service.label}, ${result.carClass.label}.${extraText} Точная цена — после оценки автомобиля.`;
 
   if (shouldSave) {
-    hiddenEstimate.value = `${result.service.label}; класс: ${result.carClass.label}; ориентир: от ${result.total} BYN.${extraText}`;
+    setBookingEstimate(`${result.service.label}; класс: ${result.carClass.label}; ориентир: от ${result.total} BYN.${extraText}`);
   }
 }
 
@@ -93,7 +100,7 @@ if (calculatorCta) {
 
 document.querySelectorAll('[data-package]').forEach((button) => {
   button.addEventListener('click', () => {
-    hiddenEstimate.value = `Пакет: ${button.dataset.package}; ориентир: ${button.dataset.packagePrice}.`;
+    setBookingEstimate(`Пакет: ${button.dataset.package}; ориентир: ${button.dataset.packagePrice}.`);
   });
 });
 

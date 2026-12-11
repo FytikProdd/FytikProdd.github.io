@@ -89,6 +89,7 @@ def check_viewport(browser, name, width, height):
         initialHiddenEstimate=initial_hidden_estimate,
         packageEstimate=package_estimate,
         hiddenEstimate=page.locator("#hidden-estimate").input_value(),
+        selectedEstimateVisible=page.locator("#selected-estimate").is_visible(),
         consoleErrors=errors,
         httpStatus=response.status if response else None,
     )
@@ -127,6 +128,8 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: скрытое поле заявки заполнено до выбора услуги")
     if result["packageEstimate"] != "Пакет: Deep Reset; ориентир: от 390 BYN.":
         failures.append(f"{viewport}: неожиданный пакет в заявке {result['packageEstimate']}")
+    if not result["selectedEstimateVisible"]:
+        failures.append(f"{viewport}: выбранный расчёт не показан в форме")
 
 if failures:
     print("\nFAILURES:")
