@@ -69,6 +69,15 @@
 5. Проверена валидация ошибочных конфигов: генератор отклоняет невалидный телефон, неизвестный ключ цены, не-HEX цвет и небезопасный путь изображения.
 6. Автоматический desktop/mobile сценарий запущен против сгенерированной версии и завершился успешно: HTTP 200, без ошибок консоли, без переполнения, изображения загружены, контрольный расчёт `от 2380 BYN` совпал.
 
+## Проверка прямой отправки заявки
+
+Для опциональной Telegram-интеграции добавлены две проверки:
+
+- `test_worker.py` — статически подтверждает наличие CORS/валидации/honeypot/лимита тела и отсутствие токена в example-конфиге;
+- `test_endpoint_flow.py` — генерирует клиентскую версию с `lead_endpoint`, поднимает mock endpoint и в Chrome проверяет, что форма отправляет JSON, не открывает Telegram fallback и показывает успешный статус.
+
+Реальный Cloudflare Worker и Telegram Bot API в этой среде не вызывались: для них нужны аккаунт Cloudflare, токен бота и `chat.id` клиента. Обязательная ручная проверка после публикации описана в `TELEGRAM-INTEGRATION.md`.
+
 ## Контрольные скриншоты
 
 - `test-shots/desktop-home.png`
@@ -80,6 +89,8 @@
 
 ```bash
 python3 detailpro/test_adapter.py
+python3 detailpro/test_worker.py
+python3 detailpro/test_endpoint_flow.py
 python3 -m http.server 8080 --directory /home/ubuntu/repos/fytik-portfolio
 python3 detailpro/test_template.py http://localhost:8080/detailpro/
 ```

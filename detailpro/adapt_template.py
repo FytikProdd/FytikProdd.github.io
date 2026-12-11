@@ -19,6 +19,7 @@ import uuid
 from contextlib import contextmanager
 from html import escape
 from pathlib import Path
+from urllib.parse import urlparse
 
 TEMPLATE_ROOT = Path(__file__).resolve().parent
 
@@ -340,6 +341,28 @@ def apply_html_config(html, config):
         fail("enabled_services не может быть пустым")
     disabled_keys = [key for key in SERVICE_KEYS if key not in service_keys]
 
+    lead_endpoint = config.get("integrations", {}).get("lead_endpoint", "")
+    if lead_endpoint:
+        form_open = '<form class="booking-form" id="booking" aria-label="Форма записи" method="post" inert>'
+        html = replace_required(
+            html,
+            form_open,
+            form_open[:-1] + f' data-lead-endpoint="{escape(lead_endpoint, quote=True)}">',
+            "booking form endpoint",
+        )
+        html = replace_required(
+            html,
+            "После отправки сайт попробует скопировать текст заявки и откроет Telegram. Если браузер запретит копирование, текст появится ниже для ручного переноса.",
+            "Заявка отправляется напрямую менеджеру студии. Если сервис временно недоступен, сайт подготовит резервный текст для Telegram.",
+            "booking form endpoint copy",
+        )
+        html = replace_required(
+            html,
+            ">Подготовить заявку в Telegram</button>",
+            ">Отправить заявку</button>",
+            "booking submit copy",
+        )
+
     html = replace_service_marketing(html, service_keys)
     html = replace_quick_strip(html, prices, service_keys)
     for key in service_keys:
@@ -390,6 +413,21 @@ def main():
         fail("business.phone_href должен содержать только 7–15 цифр и необязательный знак + в начале")
     if not re.fullmatch(r"@?[A-Za-z0-9_]{5,32}", config["business"]["telegram"]):
         fail("business.telegram должен быть валидным Telegram username")
+    integrations = config.get("integrations", {})
+    if not isinstance(integrations, dict):
+        fail("integrations должен быть объектом")
+    lead_endpoint = integrations.get("lead_endpoint", "")
+    if lead_endpoint is None:
+        lead_endpoint = ""
+    if not isinstance(lead_endpoint, str):
+        fail("integrations.lead_endpoint должен быть строкой")
+    lead_endpoint = lead_endpoint.strip()
+    integrations["lead_endpoint"] = lead_endpoint
+    if lead_endpoint:
+        parsed_endpoint = urlparse(lead_endpoint)
+        localhost_http = parsed_endpoint.scheme == "http" and parsed_endpoint.hostname in {"localhost", "127.0.0.1"}
+        if (parsed_endpoint.scheme != "https" and not localhost_http) or not parsed_endpoint.netloc:
+            fail("integrations.lead_endpoint должен быть HTTPS URL, а для локального теста — http://localhost или http://127.0.0.1")
     for color_key, color_value in config.get("colors", {}).items():
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color_value)):
             fail(f"colors.{color_key} должен быть HEX-цветом вида #2878ff")
@@ -454,6 +492,7 @@ def main():
         service_keys = config.get("enabled_services", SERVICE_KEYS)
         app_js = regenerate_js_config(app_js, prices, extras, service_keys)
         app_js = app_js.replace("detailpro_demo", config["business"]["telegram"].lstrip("@"))
+        app_js = app_js.replace("'Заявка с сайта DetailPro'", js_string(f"Заявка с сайта {config['business']['name']}"))
         js_path.write_text(app_js, encoding="utf-8")
 
         css = css_path.read_text(encoding="utf-8")

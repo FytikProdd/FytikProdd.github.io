@@ -144,26 +144,73 @@ function copyWithFallback(text) {
   ]);
 }
 
+async function postLead(endpoint, payload) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      throw new Error(`Lead endpoint returned ${response.status}`);
+    }
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 if (bookingForm) {
   bookingForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const submitButton = bookingForm.querySelector('button[type="submit"]');
     const data = new FormData(bookingForm);
+    const payload = {
+      name: data.get('name') || '',
+      contact: data.get('contact') || '',
+      car: data.get('car') || '',
+      estimate: data.get('estimate') || '',
+      comment: data.get('comment') || '',
+      website: data.get('website') || '',
+      page: window.location.href
+    };
     const lines = [
       'Заявка с сайта DetailPro',
-      `Имя: ${data.get('name')}`,
-      `Контакт: ${data.get('contact')}`,
-      `Автомобиль: ${data.get('car')}`,
-      `Расчёт: ${data.get('estimate') || 'не выбран'}`,
-      `Комментарий: ${data.get('comment') || '—'}`
+      `Имя: ${payload.name}`,
+      `Контакт: ${payload.contact}`,
+      `Автомобиль: ${payload.car}`,
+      `Расчёт: ${payload.estimate || 'не выбран'}`,
+      `Комментарий: ${payload.comment || '—'}`
     ];
     const message = lines.join('\n');
-    const copied = await copyWithFallback(message);
+    const leadEndpoint = bookingForm.dataset.leadEndpoint;
 
-    formStatus.textContent = copied
-      ? 'Текст заявки скопирован. Откройте Telegram и вставьте сообщение.'
-      : `Не удалось скопировать автоматически. Скопируйте текст вручную:\n${message}`;
+    submitButton.disabled = true;
+    try {
+      if (leadEndpoint) {
+        formStatus.textContent = 'Отправляем заявку…';
+        try {
+          await postLead(leadEndpoint, payload);
+          formStatus.textContent = 'Заявка отправлена. Студия свяжется с вами для подтверждения времени.';
+          bookingForm.reset();
+          setBookingEstimate('');
+          return;
+        } catch (error) {
+          formStatus.textContent = 'Не удалось отправить заявку автоматически. Подготовим текст для Telegram.';
+        }
+      }
 
-    window.open('https://t.me/detailpro_demo', '_blank', 'noopener');
+      const copied = await copyWithFallback(message);
+      formStatus.textContent = copied
+        ? 'Текст заявки скопирован. Откройте Telegram и вставьте сообщение.'
+        : `Не удалось скопировать автоматически. Скопируйте текст вручную:\n${message}`;
+
+      window.open('https://t.me/detailpro_demo', '_blank', 'noopener');
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 }
 

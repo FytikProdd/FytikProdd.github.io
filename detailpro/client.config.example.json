@@ -29,6 +29,9 @@
     "accent_2": "#67d8ff",
     "accent_dark": "#1754c4"
   },
+  "integrations": {
+    "lead_endpoint": ""
+  },
   "enabled_services": ["wash", "interior", "polishing", "ceramic", "ppf", "presale", "soundproof"],
   "prices": {
     "wash": 60,

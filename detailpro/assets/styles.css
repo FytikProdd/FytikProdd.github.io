@@ -1199,6 +1199,11 @@ a.contact-card:hover {
   line-height: 1.45;
 }
 
+.booking-form button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   padding: 42px 0 90px;

@@ -59,6 +59,7 @@ def main():
         assert_contains(html, "tel:+375291234567")
         assert_contains(html, "https://t.me/shinelab_minsk")
         assert_contains(app_js, "https://t.me/shinelab_minsk")
+        assert_contains(app_js, "Заявка с сайта ShineLab")
         assert_contains(css, "--accent: #2878ff;")
         output_mode = stat.S_IMODE(output.stat().st_mode)
         assert output_mode & 0o005, oct(output_mode)
@@ -103,6 +104,17 @@ def main():
         assert "Мойка · химчистка · предпродажная подготовка" in limited_html
         assert "PPF + полировка" not in limited_html
         assert "<strong>Детейлинг-мойка</strong>" in limited_html
+
+        endpointed = load_config()
+        endpointed["integrations"]["lead_endpoint"] = "http://localhost:8787"
+        endpointed_path = write_config(temp_dir, endpointed)
+        endpointed_output = temp_dir / "endpointed"
+        result = run_adapter(endpointed_path, endpointed_output)
+        assert result.returncode == 0, result.stderr
+        endpointed_html = (endpointed_output / "index.html").read_text(encoding="utf-8")
+        assert 'data-lead-endpoint="http://localhost:8787"' in endpointed_html
+        assert ">Отправить заявку</button>" in endpointed_html
+        assert "Заявка отправляется напрямую менеджеру студии" in endpointed_html
 
         reordered = load_config()
         reordered["packages"][0]["name"] = "Deep Reset"
@@ -151,6 +163,7 @@ def main():
             ("color", lambda item: item["colors"].update(accent="red"), "HEX"),
             ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
             ("extra_key", lambda item: item.update(extras={"bad-key": {"label": "x", "price": 10}}), "валидным JS-идентификатором"),
+            ("endpoint", lambda item: item["integrations"].update(lead_endpoint="http://example.com/worker"), "HTTPS URL"),
         ]
         for name, mutate, expected_error in invalid_cases:
             invalid = load_config()

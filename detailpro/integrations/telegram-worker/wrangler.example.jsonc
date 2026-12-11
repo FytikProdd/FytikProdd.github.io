@@ -1,0 +1,13 @@
+{
+  // Скопировать как wrangler.jsonc и заменить значения.
+  // TELEGRAM_BOT_TOKEN не хранить в файле: wrangler secret put TELEGRAM_BOT_TOKEN
+  "name": "detailpro-lead-worker",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": true,
+  "vars": {
+    "TELEGRAM_CHAT_ID": "123456789",
+    "ALLOWED_ORIGIN": "https://your-client-site.example",
+    "BUSINESS_NAME": "Название студии"
+  }
+}
