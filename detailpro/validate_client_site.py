@@ -11,7 +11,14 @@ ASSET_REF = re.compile(r'''(?:src|href|content)=["'](assets/[^"']+)["']''')
 OG_IMAGE = re.compile(r'''<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']''')
 CANONICAL = re.compile(r'''<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']''')
 ROBOTS = re.compile(r'''<meta\s+name=["']robots["']\s+content=["']([^"']+)["']''')
-DEMO_MARKERS = ("detailpro_demo", "+375290000000", "Демонстрационный шаблон")
+DEMO_MARKERS = (
+    "detailpro_demo",
+    "+375290000000",
+    "+375 29 000-00-00",
+    "Минск, адрес студии",
+    "DetailPro Demo",
+    "Демонстрационный шаблон",
+)
 
 
 def local_og_path(og_url, canonical_url):

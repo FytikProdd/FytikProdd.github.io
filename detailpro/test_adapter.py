@@ -145,6 +145,8 @@ def main():
         demo_validation = run_validator(ROOT)
         assert demo_validation.returncode != 0
         assert "detailpro_demo" in demo_validation.stderr
+        assert "+375 29 000-00-00" in demo_validation.stderr
+        assert "Минск, адрес студии" in demo_validation.stderr
 
         cdn_og = load_config()
         cdn_og["seo"]["canonical_url"] = "https://client.example/detailing/"
