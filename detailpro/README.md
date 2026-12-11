@@ -22,6 +22,7 @@
 - `TEST-REPORT.md` — что и как проверено перед передачей;
 - `test_template.py` — повторяемая автоматическая проверка desktop/mobile, калькулятора, изображений и консоли;
 - `test_adapter.py` — smoke-тесты генератора клиентских копий, цен, пакетов, отключения услуг и валидации конфига;
+- `validate_client_site.py` — быстрая проверка готовой клиентской копии перед отправкой;
 - `integrations/telegram-worker/` и `TELEGRAM-INTEGRATION.md` — опциональная прямая отправка заявок в Telegram через Cloudflare Worker;
 - `test_worker.py` — статические smoke-проверки Worker и отсутствия секретов в конфигурации;
 - `test_worker_runtime.py` — runtime smoke-тесты реального `worker.js`: CORS, honeypot, лимиты, Telegram payload и rate limit;

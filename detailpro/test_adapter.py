@@ -130,6 +130,23 @@ def main():
         assert '<meta property="og:image" content="https://client.example/detailing/assets/img/2-150337678035.webp">' in seoed_html
         assert '"url": "https://client.example/detailing/"' in seoed_html
 
+        validation = subprocess.run(
+            [sys.executable, str(ROOT / "validate_client_site.py"), str(seoed_output), "--production"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert validation.returncode == 0, validation.stderr
+
+        demo_validation = subprocess.run(
+            [sys.executable, str(ROOT / "validate_client_site.py"), str(ROOT)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert demo_validation.returncode != 0
+        assert "detailpro_demo" in demo_validation.stderr
+
         og_only = load_config()
         og_only["seo"]["og_image"] = "https://cdn.example/og-preview.jpg"
         og_only_path = write_config(temp_dir, og_only)
