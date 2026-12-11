@@ -16,7 +16,15 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
-CHROME = os.environ.get("CHROME_PATH", "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome")
+DEFAULT_CHROME = "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome"
+
+
+def chromium_launch_options():
+    candidates = [os.environ.get("CHROME_PATH"), DEFAULT_CHROME]
+    for candidate in candidates:
+        if candidate and Path(candidate).exists():
+            return {"executable_path": candidate}
+    return {}
 
 
 class QuietStaticHandler(SimpleHTTPRequestHandler):
@@ -105,7 +113,7 @@ def main():
         try:
             url = f"http://localhost:{server.server_address[1]}/"
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True, executable_path=CHROME, args=["--no-sandbox"])
+                browser = playwright.chromium.launch(headless=True, **chromium_launch_options())
                 page = browser.new_page()
                 capture(page, url, 1440, 1000, output_dir / "desktop-hero.png")
                 capture(page, url, 390, 844, output_dir / "mobile-hero.png")
