@@ -867,6 +867,7 @@ textarea:focus {
 }
 
 .pricing-grid {
+  counter-reset: package-number;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
@@ -898,6 +899,11 @@ textarea:focus {
   font-weight: 920;
   letter-spacing: -0.07em;
   line-height: 1;
+}
+
+.package-number::before {
+  counter-increment: package-number;
+  content: counter(package-number, decimal-leading-zero);
 }
 
 .popular-badge {

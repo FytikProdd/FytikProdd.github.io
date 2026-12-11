@@ -88,6 +88,8 @@ def check_viewport(browser, name, width, height):
                 .filter((img) => !img.complete || !img.naturalWidth)
                 .map((img) => img.getAttribute("src")),
             cards: document.querySelectorAll(".service-card").length,
+            quickStripFocusable: document.querySelector(".quick-strip-inner").getAttribute("tabindex") === "0",
+            decorativePackageNumbersHidden: [...document.querySelectorAll(".package-number")].every((node) => node.getAttribute("aria-hidden") === "true" && !node.textContent.trim()),
             mobileBarVisible: getComputedStyle(document.querySelector(".mobile-action-bar")).display !== "none",
             resources: performance.getEntriesByType("resource").length,
             encodedBytes: performance.getEntriesByType("resource")
@@ -144,6 +146,10 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: выбранный расчёт не показан в форме")
     if result["radioFocusType"] != "radio" or result["radioFocusOutlineWidth"] != "2px":
         failures.append(f"{viewport}: нет видимого keyboard focus у класса автомобиля")
+    if not result["quickStripFocusable"]:
+        failures.append(f"{viewport}: горизонтальная строка цен недоступна с клавиатуры")
+    if not result["decorativePackageNumbersHidden"]:
+        failures.append(f"{viewport}: декоративные номера пакетов не скрыты от screen readers")
 
 if failures:
     print("\nFAILURES:")
