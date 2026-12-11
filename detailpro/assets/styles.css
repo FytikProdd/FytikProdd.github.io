@@ -1180,6 +1180,12 @@ a.contact-card:hover {
   white-space: pre-line;
 }
 
+.form-status a {
+  color: var(--accent-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .noscript-note {
   margin: 0;
   color: var(--accent-2);

@@ -18,6 +18,7 @@ CHROME = "/opt/.devin/chrome/chrome/linux-156.0.8078.47/chrome-linux64/chrome"
 
 class MockLeadHandler(BaseHTTPRequestHandler):
     received = []
+    confirm = True
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -29,7 +30,7 @@ class MockLeadHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         self.__class__.received.append(json.loads(self.rfile.read(length)))
-        body = json.dumps({"ok": True}).encode()
+        body = json.dumps({"ok": self.__class__.confirm}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -57,6 +58,7 @@ def start_server(handler, directory=None):
 
 def main():
     MockLeadHandler.received = []
+    MockLeadHandler.confirm = True
     mock_server = start_server(MockLeadHandler)
     mock_port = mock_server.server_address[1]
 
@@ -91,6 +93,15 @@ def main():
                 page.locator('button[type="submit"]').click()
                 page.wait_for_selector("text=Заявка отправлена", timeout=5000)
                 assert not popups, "direct endpoint flow should not open Telegram fallback"
+
+                MockLeadHandler.confirm = False
+                page.fill('input[name="name"]', "Тест")
+                page.fill('input[name="contact"]', "@tester")
+                page.fill('input[name="car"]', "BMW X5")
+                page.fill('textarea[name="comment"]', "endpoint без подтверждения")
+                page.locator('button[type="submit"]').click()
+                page.wait_for_selector('a:text("Открыть Telegram")', timeout=5000)
+                assert 'Заявка отправлена' not in page.locator('#form-status').inner_text()
                 browser.close()
         finally:
             static_server.shutdown()
@@ -99,7 +110,7 @@ def main():
     mock_server.shutdown()
     mock_server.server_close()
 
-    assert len(MockLeadHandler.received) == 1, MockLeadHandler.received
+    assert len(MockLeadHandler.received) == 2, MockLeadHandler.received
     payload = MockLeadHandler.received[0]
     assert payload["name"] == "Тест"
     assert payload["contact"] == "@tester"

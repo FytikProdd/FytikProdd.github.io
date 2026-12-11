@@ -144,6 +144,19 @@ function copyWithFallback(text) {
   ]);
 }
 
+function setTelegramFallbackStatus(copied, message, telegramUrl) {
+  formStatus.textContent = copied
+    ? 'Текст заявки скопирован. Откройте Telegram и вставьте сообщение.'
+    : `Не удалось скопировать автоматически. Скопируйте текст вручную:\n${message}`;
+  formStatus.append(document.createTextNode('\n'));
+  const link = document.createElement('a');
+  link.href = telegramUrl;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Открыть Telegram';
+  formStatus.append(link);
+}
+
 async function postLead(endpoint, payload) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 8000);
@@ -206,12 +219,11 @@ if (bookingForm) {
         }
       }
 
+      const telegramUrl = 'https://t.me/detailpro_demo';
       const copied = await copyWithFallback(message);
-      formStatus.textContent = copied
-        ? 'Текст заявки скопирован. Откройте Telegram и вставьте сообщение.'
-        : `Не удалось скопировать автоматически. Скопируйте текст вручную:\n${message}`;
+      setTelegramFallbackStatus(copied, message, telegramUrl);
 
-      window.open('https://t.me/detailpro_demo', '_blank', 'noopener');
+      window.open(telegramUrl, '_blank', 'noopener');
     } finally {
       submitButton.disabled = false;
     }
