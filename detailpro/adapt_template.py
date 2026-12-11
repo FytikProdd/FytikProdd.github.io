@@ -162,6 +162,23 @@ def remove_disabled_services(html, disabled_keys):
     return html
 
 
+def replace_extras_html(html, extras):
+    pattern = r'(<fieldset>\s*<legend>Дополнительно</legend>)(.*?)(</fieldset>)'
+    match = re.search(pattern, html, flags=re.S)
+    if not match:
+        fail("не удалось найти fieldset дополнительных работ")
+    if not extras:
+        return html[:match.start()] + html[match.end():]
+
+    lines = []
+    for key, item in extras.items():
+        lines.append(
+            f'            <label class="check-row"><input type="checkbox" value="{escape(key, quote=True)}"> {escape(str(item["label"]))}</label>'
+        )
+    replacement = match.group(1) + "\n" + "\n".join(lines) + "\n          " + match.group(3)
+    return html[:match.start()] + replacement + html[match.end():]
+
+
 def replace_packages(html, packages):
     if len(packages) != 3:
         fail("в config.packages должно быть ровно 3 пакета")
@@ -272,6 +289,7 @@ def apply_html_config(html, config):
     for key in service_keys:
         html = replace_service_price(html, key, prices[key])
     html = remove_disabled_services(html, disabled_keys)
+    html = replace_extras_html(html, config.get("extras", DEFAULT_EXTRAS))
     html = replace_packages(html, packages)
     return html
 
@@ -342,6 +360,19 @@ def main():
         except (KeyError, TypeError, ValueError):
             fail(f"package {package.get('name', 'без названия')} должен содержать положительную числовую price")
     extras = config.get("extras", DEFAULT_EXTRAS)
+    if not isinstance(extras, dict):
+        fail("extras должен быть объектом")
+    for key, item in extras.items():
+        if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", key):
+            fail(f"extras.{key}: ключ должен быть валидным JS-идентификатором")
+        if not isinstance(item, dict) or not item.get("label"):
+            fail(f"extras.{key} должен содержать label")
+        try:
+            item["price"] = int(item["price"])
+        except (KeyError, TypeError, ValueError):
+            fail(f"extras.{key} должен содержать числовую price")
+        if item["price"] < 0:
+            fail(f"extras.{key} не может иметь отрицательную price")
 
     final_output_dir = args.output.resolve()
     if final_output_dir.exists() and not args.force:

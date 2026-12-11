@@ -98,11 +98,27 @@ def main():
         assert 'data-select-service="soundproof"' not in limited_html
         assert "soundproof:" not in limited_js
 
+        custom_extras = load_config()
+        custom_extras["extras"] = {
+            "ceramic_boost": {"label": "усиленный кварцевый состав", "price": 90},
+            "glass": {"label": "полировка стёкол", "price": 70},
+        }
+        extras_path = write_config(temp_dir, custom_extras)
+        extras_output = temp_dir / "extras"
+        result = run_adapter(extras_path, extras_output)
+        assert result.returncode == 0, result.stderr
+        extras_html = (extras_output / "index.html").read_text(encoding="utf-8")
+        extras_js = (extras_output / "assets" / "app.js").read_text(encoding="utf-8")
+        assert 'value="ceramic_boost"> усиленный кварцевый состав' in extras_html
+        assert 'value="wax"' not in extras_html
+        assert 'ceramic_boost: { label: "усиленный кварцевый состав", price: 90 }' in extras_js
+
         invalid_cases = [
             ("phone_href", lambda item: item["business"].update(phone_href="+375-abc"), "phone_href"),
             ("price_key", lambda item: item["prices"].update(ppff=100), "неизвестные ключи prices"),
             ("color", lambda item: item["colors"].update(accent="red"), "HEX"),
             ("image_path", lambda item: item.update(images={"../x.jpg": "x.jpg"}), "небезопасный путь"),
+            ("extra_key", lambda item: item.update(extras={"bad-key": {"label": "x", "price": 10}}), "валидным JS-идентификатором"),
         ]
         for name, mutate, expected_error in invalid_cases:
             invalid = load_config()
