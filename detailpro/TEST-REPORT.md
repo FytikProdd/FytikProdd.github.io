@@ -78,6 +78,10 @@
 
 Реальный Cloudflare Worker и Telegram Bot API в этой среде не вызывались: для них нужны аккаунт Cloudflare, токен бота и `chat.id` клиента. Обязательная ручная проверка после публикации описана в `TELEGRAM-INTEGRATION.md`.
 
+## Проверка генератора бесплатного первого экрана
+
+`test_preview_generator.py` запускает `make_client_preview.py` на примере ShineLab и проверяет PNG-размеры `desktop-hero.png` 1440×1000, `mobile-hero.png` 390×844 и наличие contact sheet `index.html`.
+
 ## Контрольные скриншоты
 
 - `test-shots/desktop-home.png`
@@ -91,6 +95,7 @@
 python3 detailpro/test_adapter.py
 python3 detailpro/test_worker.py
 python3 detailpro/test_endpoint_flow.py
+python3 detailpro/test_preview_generator.py
 python3 -m http.server 8080 --directory /home/ubuntu/repos/fytik-portfolio
 python3 detailpro/test_template.py http://localhost:8080/detailpro/
 ```
@@ -99,6 +104,6 @@ python3 detailpro/test_template.py http://localhost:8080/detailpro/
 
 ## Известные ограничения демонстрации
 
-- Форма не отправляет данные на сервер: это осознанное бесплатное статическое решение. Она готовит текст для Telegram.
-- Для реального клиента желательно заменить ручное копирование на Telegram-бота или CRM-интеграцию.
+- По умолчанию форма не отправляет данные на сервер: это осознанное бесплатное статическое решение. Она готовит текст для Telegram.
+- Для реального клиента можно подключить готовый Cloudflare Worker из `integrations/telegram-worker/` либо CRM-интеграцию.
 - Фотографии являются стоковыми демонстрационными и должны быть заменены реальными работами клиента.

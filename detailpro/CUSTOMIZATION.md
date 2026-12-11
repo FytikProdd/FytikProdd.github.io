@@ -32,6 +32,7 @@ python3 adapt_template.py client.config.json --output ../client-site --force
 python3 -m http.server 8081 --directory ../client-site
 python3 test_adapter.py
 python3 test_template.py http://localhost:8081/
+python3 make_client_preview.py client.config.json --output previews/client
 ```
 
 Скрипт копирует только `index.html` и `assets/`, без внутренней документации. Он заменяет бренд, телефон, Telegram, адрес, часы, SEO, Schema.org, цены услуг, дополнительные работы, пакеты и акцентные цвета. Через `enabled_services` можно оставить только реальные услуги студии: лишние карточки и пункты калькулятора удаляются. Если в конфиге есть `images`, локальные файлы клиента копируются поверх демонстрационных изображений.
@@ -46,6 +47,8 @@ python3 test_template.py http://localhost:8081/
 ```
 
 Ключ — файл в шаблоне, значение — реальный файл клиента относительно расположения JSON-конфига. После замены всё равно нужно вручную поправить `alt`, потому что подпись должна описывать реальное фото.
+
+`make_client_preview.py` создаёт `desktop-hero.png`, `mobile-hero.png` и аккуратный `index.html` contact sheet. Их можно отправить клиенту как бесплатный первый экран, не отдавая весь сайт до оплаты.
 
 Ручная проверка всё равно обязательна: фотографии, `alt`, реальные преимущества, сроки, цены и юридически корректные формулировки автоматически не проверяются.
 
