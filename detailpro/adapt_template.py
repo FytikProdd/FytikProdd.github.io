@@ -417,7 +417,8 @@ def copy_images(output_dir, config_path, images):
             fail("ключи и значения config.images должны быть строками")
         if "\\" in target:
             fail(f"небезопасный путь изображения в config.images: {target}")
-        target_rel = Path(target)
+        requested_target_rel = Path(target)
+        target_rel = requested_target_rel
         if target_rel.is_absolute() or ".." in target_rel.parts:
             fail(f"небезопасный путь изображения в config.images: {target}")
         if len(target_rel.parts) < 3 or target_rel.parts[:2] != ("assets", "img"):
@@ -449,6 +450,7 @@ def copy_images(output_dir, config_path, images):
         if final_target_rel != target_rel:
             (output_dir / target_rel).unlink(missing_ok=True)
             rewrites[target_rel.as_posix()] = final_target_rel.as_posix()
+            rewrites[requested_target_rel.as_posix()] = final_target_rel.as_posix()
     return copied, missing, rewrites
 
 
@@ -523,6 +525,12 @@ def main():
         if not parsed_image.scheme:
             if og_image.startswith("/") or ".." in og_image.split("/") or "\\" in og_image or any(char.isspace() for char in og_image):
                 fail("seo.og_image должен быть безопасным относительным путём без пробелов")
+            og_path = Path(og_image)
+            if og_path.suffix.lower() in {".jpg", ".jpeg"}:
+                webp_path = og_path.with_suffix(".webp")
+                if not (TEMPLATE_ROOT / og_path).exists() and (TEMPLATE_ROOT / webp_path).is_file():
+                    og_image = webp_path.as_posix()
+                    seo["og_image"] = og_image
             if not canonical_url:
                 fail("seo.og_image как относительный путь требует seo.canonical_url")
     for color_key, color_value in config.get("colors", {}).items():

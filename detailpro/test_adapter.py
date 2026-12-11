@@ -207,6 +207,35 @@ def main():
         assert "assets/img/pexels-5233261.jpg" in legacy_html
         assert "assets/img/pexels-5233261.webp" not in legacy_html
 
+        legacy_og = load_config()
+        legacy_og["seo"]["canonical_url"] = "https://client.example/detailing/"
+        legacy_og["seo"]["og_image"] = "assets/img/pexels-5233261.jpg"
+        legacy_og["images"] = {
+            "assets/img/pexels-5233261.jpg": "photos/real-hero.png",
+        }
+        legacy_og_path = write_config(temp_dir, legacy_og)
+        legacy_og_output = temp_dir / "legacy-og"
+        result = run_adapter(legacy_og_path, legacy_og_output)
+        assert result.returncode == 0, result.stderr
+        legacy_og_html = (legacy_og_output / "index.html").read_text(encoding="utf-8")
+        assert '<meta property="og:image" content="https://client.example/detailing/assets/img/pexels-5233261.png">' in legacy_og_html
+        assert (legacy_og_output / "assets/img/pexels-5233261.png").exists()
+
+        (photo_dir / "real-polishing.webp").write_bytes(b"webp-demo-bytes")
+        legacy_og_webp = load_config()
+        legacy_og_webp["seo"]["canonical_url"] = "https://client.example/detailing/"
+        legacy_og_webp["seo"]["og_image"] = "assets/img/pexels-5233261.jpg"
+        legacy_og_webp["images"] = {
+            "assets/img/pexels-5233261.webp": "photos/real-polishing.webp",
+        }
+        legacy_og_webp_path = write_config(temp_dir, legacy_og_webp)
+        legacy_og_webp_output = temp_dir / "legacy-og-webp"
+        result = run_adapter(legacy_og_webp_path, legacy_og_webp_output)
+        assert result.returncode == 0, result.stderr
+        legacy_og_webp_html = (legacy_og_webp_output / "index.html").read_text(encoding="utf-8")
+        assert '<meta property="og:image" content="https://client.example/detailing/assets/img/pexels-5233261.webp">' in legacy_og_webp_html
+        assert (legacy_og_webp_output / "assets/img/pexels-5233261.webp").read_bytes() == b"webp-demo-bytes"
+
         locked_output = temp_dir / "locked-site"
         lock_path = temp_dir / ".locked-site.lock"
         lock_path.write_text("other process", encoding="utf-8")
