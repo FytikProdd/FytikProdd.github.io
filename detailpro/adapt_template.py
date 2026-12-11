@@ -341,7 +341,7 @@ def apply_html_config(html, config):
     html = html.replace('<span class="brand-mark">DP</span>', f'<span class="brand-mark">{initials}</span>')
     html = html.replace('<span>Detail<span>Pro</span></span>', f'<span>{brand_html}</span>')
 
-    html = replace_required(html, "Верните автомобилю блеск — с ценой до записи", escape(hero.get("title", "Верните автомобилю блеск — с ценой до записи")), "hero title")
+    html = replace_required(html, "Верните автомобилю блеск — узнайте цену до записи", escape(hero.get("title", "Верните автомобилю блеск — узнайте цену до записи")), "hero title")
     html = replace_required(
         html,
         "Премиальный уход за кузовом и салоном в Минске. Выберите услугу, получите ориентир стоимости за 30 секунд и отправьте заявку в Telegram.",
