@@ -102,6 +102,7 @@ def check_viewport(browser, name, width, height):
         packageEstimate=package_estimate,
         hiddenEstimate=page.locator("#hidden-estimate").input_value(),
         selectedEstimateVisible=page.locator("#selected-estimate").is_visible(),
+        consentVisible=page.locator(".form-consent").is_visible(),
         radioFocusType=radio_focus["tag"],
         radioFocusOutlineWidth=radio_focus["outlineWidth"],
         consoleErrors=errors,
@@ -150,6 +151,8 @@ for viewport, result in report.items():
         failures.append(f"{viewport}: горизонтальная строка цен недоступна с клавиатуры")
     if not result["decorativePackageNumbersHidden"]:
         failures.append(f"{viewport}: декоративные номера пакетов не скрыты от screen readers")
+    if not result["consentVisible"]:
+        failures.append(f"{viewport}: не показано уведомление об обработке данных формы")
 
 if failures:
     print("\nFAILURES:")
